@@ -1,0 +1,69 @@
+{
+  "name": "ttoorrplayer",
+  "version": "1.0.0",
+  "description": "TTOORRPlayer — локальный музыкальный плеер на Electron",
+  "main": "src/main/main.js",
+  "author": "Shurixxs",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "check": "node --check src/main/main.js && node --check src/main/database.js && node --check src/main/metadata.js && node --check src/main/online.js && node --check src/main/transfer.js && node --check src/main/media-server.js && node --check src/main/settings.js && node --check src/preload.js && node --check src/renderer/app.js && node --check src/renderer/audio.js && node --check src/renderer/i18n.js",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder --win nsis",
+    "build:helper": "powershell -NoProfile -ExecutionPolicy Bypass -File build/build-helper.ps1"
+  },
+  "dependencies": {
+    "music-metadata": "7.14.0",
+    "sql.js": "^1.17.0"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.shurixxs.ttoorrplayer",
+    "productName": "TTOORRPlayer",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "package.json",
+      "LICENSE",
+      "README.md"
+    ],
+    "extraResources": [
+      {
+        "from": "vendor/yt-dlp.exe",
+        "to": "yt-dlp.exe"
+      },
+      {
+        "from": "vendor/win-blur-helper.exe",
+        "to": "win-blur-helper.exe"
+      }
+    ],
+    "asarUnpack": [
+      "node_modules/sql.js/dist/*.wasm"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "TTOORRPlayer",
+      "artifactName": "TTOORRPlayer-${version}-setup.${ext}"
+    }
+  }
+}

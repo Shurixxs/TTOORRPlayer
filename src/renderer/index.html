@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy"
+          content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: http://127.0.0.1:*; media-src http://127.0.0.1:*; connect-src 'none'; base-uri 'none'; form-action 'none'">
+    <title>TTOORRPlayer</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<svg class="icon-sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-logo" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13 M3 18a3 3 0 1 0 6 0 3 3 0 1 0-6 0 M15 16a3 3 0 1 0 6 0 3 3 0 1 0-6 0"/></symbol>
+    <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13 M3 18a3 3 0 1 0 6 0 3 3 0 1 0-6 0 M15 16a3 3 0 1 0 6 0 3 3 0 1 0-6 0"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><path d="M3 11a8 8 0 1 0 16 0 8 8 0 1 0-16 0 M21 21l-4.35-4.35"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14 M12 5v14"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71 M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+    <symbol id="i-import" viewBox="0 0 24 24"><path d="M12 3v12 M7 10l5 5 5-5 M4 19h16"/></symbol>
+    <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 15V3 M7 8l5-5 5 5 M4 19h16"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><path d="M12 2v2 M12 20v2 M4.93 4.93l1.41 1.41 M17.66 17.66l1.41 1.41 M2 12h2 M20 12h2 M6.34 17.66l-1.41 1.41 M19.07 4.93l-1.41 1.41 M12 8a4 4 0 1 1 0 8 4 4 0 1 1 0-8z"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78z"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 4v16 M16 4v16"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24"><path d="M19 20L9 12l10-8z M5 4v16"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M5 4l10 8-10 8z M19 4v16"/></symbol>
+    <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M16 3h5v5 M4 20L21 3 M21 16v5h-5 M15 15l6 6 M4 4l5 5"/></symbol>
+    <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M17 2l4 4-4 4 M3 11V9a4 4 0 0 1 4-4h14 M7 22l-4-4 4-4 M21 13v2a4 4 0 0 1-4 4H3"/></symbol>
+    <symbol id="i-repeat-one" viewBox="0 0 24 24"><path d="M17 2l4 4-4 4 M3 11V9a4 4 0 0 1 4-4h14 M7 22l-4-4 4-4 M21 13v2a4 4 0 0 1-4 4H3 M12 10v4 M12 10l-1.5 1.2"/></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4z M15.54 8.46a5 5 0 0 1 0 7.07 M19.07 4.93a10 10 0 0 1 0 14.14"/></symbol>
+    <symbol id="i-volume-x" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4z M22 9l-6 6 M16 9l6 6"/></symbol>
+    <symbol id="i-text" viewBox="0 0 24 24"><path d="M4 6h16 M4 12h16 M4 18h10"/></symbol>
+    <symbol id="i-visualizer" viewBox="0 0 24 24"><path d="M4 20V10 M9 20V4 M14 20v-8 M19 20V7"/></symbol>
+    <symbol id="i-equalizer" viewBox="0 0 24 24"><path d="M4 21v-7 M4 10V3 M12 21v-9 M12 8V3 M20 21v-5 M20 12V3 M1 14h6 M9 8h6 M17 16h6"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M12 6v6l4 2"/></symbol>
+    <symbol id="i-queue" viewBox="0 0 24 24"><path d="M8 6h13 M8 12h13 M8 18h13 M3 6h.01 M3 12h.01 M3 18h.01"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18 M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6 M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2 M10 11v6 M14 11v6"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9 M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M18 6L6 18 M6 6l12 12"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><path d="M5 12h.01 M12 12h.01 M19 12h.01"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></symbol>
+    <symbol id="i-disc" viewBox="0 0 24 24"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 17v5 M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></symbol>
+    <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 22a10 10 0 1 1 0-20 8 8 0 0 1 8 8c0 2.5-2 4-4 4h-2a2 2 0 0 0-1.5 3.3c.6.7.2 1.7-.5 2.2-.3.3-.6.5-1 .5z M7.5 10.5h.01 M10.5 7.5h.01 M14.5 7.5h.01 M17.5 10.5h.01"/></symbol>
+    <symbol id="i-win-min" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-win-max" viewBox="0 0 24 24"><path d="M5 5h14v14H5z"/></symbol>
+    <symbol id="i-win-restore" viewBox="0 0 24 24"><path d="M8 8V5h11v11h-3 M5 8h11v11H5z"/></symbol>
+    <symbol id="i-win-close" viewBox="0 0 24 24"><path d="M6 6l12 12 M18 6L6 18"/></symbol>
+<symbol id="i-transfer" viewBox="0 0 24 24"><path d="M4 7h13 M14 4l3 3-3 3 M20 17H7 M10 14l-3 3 3 3"/></symbol>
+<symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><path d="M7 11V8a5 5 0 0 1 10 0v3 M6 11h12v9H6z"/></symbol>
+<symbol id="i-mail" viewBox="0 0 24 24"><path d="M4 6h16v12H4z M4 7l8 6 8-6"/></symbol>
+</svg>
+
+<div id="app" class="app">
+    <header class="titlebar" id="titlebar">
+        <div class="titlebar-brand">
+            <svg class="icon titlebar-icon" aria-hidden="true"><use href="#i-logo"></use></svg>
+            <span class="titlebar-name" data-i18n="app.name">TTOORRPlayer</span>
+            <span id="titlebar-track" class="titlebar-track"></span>
+        </div>
+        <div class="titlebar-controls">
+            <button id="win-min-btn" class="titlebar-btn" type="button" data-i18n-title="win.minimize" title="Свернуть">
+                <svg class="icon" aria-hidden="true"><use href="#i-win-min"></use></svg>
+            </button>
+            <button id="win-max-btn" class="titlebar-btn" type="button" data-i18n-title="win.maximize" title="Развернуть">
+                <svg class="icon" aria-hidden="true"><use href="#i-win-max"></use></svg>
+            </button>
+            <button id="win-close-btn" class="titlebar-btn close" type="button" data-i18n-title="win.close" title="Закрыть">
+                <svg class="icon" aria-hidden="true"><use href="#i-win-close"></use></svg>
+            </button>
+        </div>
+    </header>
+
+    <div id="sidebar-trigger" class="sidebar-trigger" aria-hidden="true"><span></span></div>
+
+    <aside class="sidebar" id="sidebar">
+        <div class="brand">
+            <svg class="icon brand-icon" aria-hidden="true"><use href="#i-logo"></use></svg>
+            <span data-i18n="app.name">TTOORRPlayer</span>
+            <button id="sidebar-pin-btn" class="icon-btn small sidebar-pin-btn" type="button" data-i18n-title="sidebar.pin" title="Закрепить панель" aria-pressed="false">
+                <svg class="icon" aria-hidden="true"><use href="#i-pin"></use></svg>
+            </button>
+        </div>
+        <div class="nav-group">
+            <div class="nav-title" data-i18n="nav.library">Библиотека</div>
+            <button class="nav-item" data-view="tracks"><svg class="icon" aria-hidden="true"><use href="#i-music"></use></svg><span data-i18n="nav.tracks">Треки</span></button>
+            <button class="nav-item" data-view="albums"><svg class="icon" aria-hidden="true"><use href="#i-disc"></use></svg><span data-i18n="nav.albums">Альбомы</span></button>
+            <button class="nav-item" data-view="artists"><svg class="icon" aria-hidden="true"><use href="#i-user"></use></svg><span data-i18n="nav.artists">Исполнители</span></button>
+            <button class="nav-item" data-view="favorites"><svg class="icon" aria-hidden="true"><use href="#i-heart"></use></svg><span data-i18n="nav.favorites">Избранное</span></button>
+        </div>
+        <div class="nav-group">
+            <div class="nav-title-row">
+                <span class="nav-title" data-i18n="nav.playlists">Плейлисты</span>
+                <button id="new-playlist-btn" class="icon-btn small" data-i18n-title="nav.addPlaylist" title="Новый плейлист"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg></button>
+            </div>
+            <div id="playlist-nav" class="playlist-nav"></div>
+        </div>
+        <div class="nav-group">
+            <div class="nav-title" data-i18n="nav.smart">Умные плейлисты</div>
+            <button class="nav-item" data-view="recent-added"><svg class="icon" aria-hidden="true"><use href="#i-clock"></use></svg><span data-i18n="nav.recentAdded">Недавно добавленные</span></button>
+            <button class="nav-item" data-view="recent-played"><svg class="icon" aria-hidden="true"><use href="#i-clock"></use></svg><span data-i18n="nav.recentPlayed">Недавно прослушанные</span></button>
+        </div>
+        <div class="sidebar-spacer"></div>
+        <button class="nav-item" data-view="settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"></use></svg><span data-i18n="nav.settings">Настройки</span></button>
+    </aside>
+
+    <main class="main">
+        <header class="topbar">
+            <div class="search-box">
+                <svg class="icon search-icon" aria-hidden="true"><use href="#i-search"></use></svg>
+                <input id="search-input" class="search-input" type="search" data-i18n-placeholder="top.search" placeholder="Поиск по названию, исполнителю, альбому…" autocomplete="off" spellcheck="false">
+            </div>
+            <div class="topbar-actions">
+                <button id="add-files-btn" class="btn"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg><span data-i18n="top.addFiles">Файлы</span></button>
+                <button id="add-folder-btn" class="btn"><svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg><span data-i18n="top.addFolder">Папка</span></button>
+                <button id="transfer-btn" class="btn" data-i18n-title="transfer.buttonTitle" title="Перенос плейлистов из других сервисов"><svg class="icon" aria-hidden="true"><use href="#i-transfer"></use></svg><span data-i18n="top.transfer">Из сервисов</span></button>
+                <button id="import-m3u-btn" class="btn" data-i18n-title="top.importM3u" title="Импорт плейлиста M3U/PLS"><svg class="icon" aria-hidden="true"><use href="#i-import"></use></svg><span data-i18n="top.import">Импорт</span></button>
+                <button id="theme-btn" class="icon-btn" data-i18n-title="top.theme" title="Сменить тему"><svg class="icon" aria-hidden="true"><use href="#i-palette"></use></svg></button>
+                <button id="language-btn" class="btn lang-btn" data-i18n-title="top.language" title="Сменить язык">RU</button>
+            </div>
+        </header>
+        <section id="view" class="view"></section>
+        <div id="visualizer-wrap" class="visualizer-wrap" hidden>
+            <canvas id="visualizer" class="visualizer"></canvas>
+        </div>
+        <div id="drop-overlay" class="drop-overlay" hidden>
+            <svg class="icon drop-icon" aria-hidden="true"><use href="#i-music"></use></svg>
+            <div id="drop-text">Отпустите файлы, чтобы добавить их в библиотеку</div>
+        </div>
+    </main>
+
+    <aside id="lyrics-panel" class="side-panel" hidden>
+        <div class="side-panel-header">
+            <span data-i18n="lyrics.title">Текст песни</span>
+            <button class="icon-btn small" id="lyrics-close-btn" title="Закрыть"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button>
+        </div>
+        <div id="lyrics-body" class="lyrics-body"></div>
+    </aside>
+
+    <aside id="queue-panel" class="side-panel" hidden>
+        <div class="side-panel-header">
+            <span data-i18n="queue.title">Очередь воспроизведения</span>
+            <button class="icon-btn small" id="queue-close-btn" title="Закрыть"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button>
+        </div>
+        <div class="queue-actions">
+            <button id="queue-clear-btn" class="btn small-btn" data-i18n="queue.clear">Очистить очередь</button>
+        </div>
+        <div id="queue-body" class="queue-body"></div>
+    </aside>
+
+    <footer class="player-bar">
+        <div class="now-playing">
+            <div class="cover-box">
+                <img id="cover-img" alt="" hidden>
+                <svg id="cover-fallback" class="icon cover-fallback" aria-hidden="true"><use href="#i-music"></use></svg>
+            </div>
+            <div class="track-meta">
+                <div id="track-title" class="track-title" data-i18n="player.noTrack">Ничего не играет</div>
+                <div id="track-artist" class="track-artist"></div>
+            </div>
+            <button id="favorite-btn" class="icon-btn" data-i18n-title="player.favorite" title="В избранное"><svg class="icon" aria-hidden="true"><use href="#i-heart"></use></svg></button>
+        </div>
+        <div class="player-center">
+            <div class="controls">
+                <button id="shuffle-btn" class="icon-btn" data-i18n-title="player.shuffle" title="Случайный порядок"><svg class="icon" aria-hidden="true"><use href="#i-shuffle"></use></svg></button>
+                <button id="prev-btn" class="icon-btn" data-i18n-title="player.prev" title="Предыдущий трек"><svg class="icon" aria-hidden="true"><use href="#i-prev"></use></svg></button>
+                <button id="play-btn" class="play-btn" data-i18n-title="player.play" title="Воспроизвести"><svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg></button>
+                <button id="next-btn" class="icon-btn" data-i18n-title="player.next" title="Следующий трек"><svg class="icon" aria-hidden="true"><use href="#i-next"></use></svg></button>
+                <button id="repeat-btn" class="icon-btn" data-i18n-title="player.repeat" title="Повтор"><svg class="icon" aria-hidden="true"><use href="#i-repeat"></use></svg></button>
+            </div>
+            <div class="progress-row">
+                <span id="current-time" class="time-label">0:00</span>
+                <input id="seek-bar" class="range" type="range" min="0" max="1000" value="0" step="1" aria-label="Перемотка">
+                <span id="duration-time" class="time-label">0:00</span>
+            </div>
+        </div>
+        <div class="player-right">
+            <button id="lyrics-btn" class="icon-btn" data-i18n-title="player.lyrics" title="Текст песни"><svg class="icon" aria-hidden="true"><use href="#i-text"></use></svg></button>
+            <button id="visualizer-btn" class="icon-btn" data-i18n-title="player.visualization" title="Визуализация"><svg class="icon" aria-hidden="true"><use href="#i-visualizer"></use></svg></button>
+            <button id="eq-btn" class="icon-btn" data-i18n-title="player.equalizer" title="Эквалайзер"><svg class="icon" aria-hidden="true"><use href="#i-equalizer"></use></svg></button>
+            <button id="sleep-btn" class="icon-btn sleep-btn" data-i18n-title="player.sleep" title="Таймер сна"><svg class="icon" aria-hidden="true"><use href="#i-clock"></use></svg><span id="sleep-badge" class="sleep-badge" hidden></span></button>
+            <button id="queue-btn" class="icon-btn" data-i18n-title="player.queue" title="Очередь"><svg class="icon" aria-hidden="true"><use href="#i-queue"></use></svg></button>
+            <button id="mute-btn" class="icon-btn" data-i18n-title="player.mute" title="Без звука"><svg class="icon" aria-hidden="true"><use href="#i-volume"></use></svg></button>
+            <input id="volume-bar" class="range volume-range" type="range" min="0" max="100" value="80" aria-label="Громкость">
+        </div>
+    </footer>
+
+    <div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
+</div>
+
+<dialog id="input-dialog" class="dialog">
+    <form id="input-form" class="dialog-form" method="dialog">
+        <h2 id="input-title" class="dialog-title"></h2>
+        <p id="input-message" class="dialog-message" hidden></p>
+        <input id="input-field" class="text-input" type="text" autocomplete="off">
+        <div id="input-error" class="dialog-error"></div>
+        <div class="dialog-actions">
+            <button id="input-cancel" class="btn" type="button" data-i18n="common.cancel">Отмена</button>
+            <button id="input-ok" class="btn primary" type="submit" data-i18n="common.ok">ОК</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog id="confirm-dialog" class="dialog">
+    <form class="dialog-form" method="dialog">
+        <h2 id="confirm-title" class="dialog-title"></h2>
+        <p id="confirm-message" class="dialog-message"></p>
+        <div class="dialog-actions">
+            <button class="btn" type="submit" value="cancel" data-i18n="common.cancel">Отмена</button>
+            <button id="confirm-ok" class="btn danger" type="submit" value="ok" data-i18n="common.confirm">Подтвердить</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog id="transfer-dialog" class="dialog transfer-dialog">
+    <div class="transfer">
+        <div class="transfer-top">
+            <button id="transfer-back" class="icon-btn small transfer-back" type="button" data-i18n-title="transfer.back" title="Назад" hidden><svg class="icon" aria-hidden="true"><use href="#i-arrow-left"></use></svg></button>
+            <button id="transfer-close" class="icon-btn small transfer-close" type="button" data-i18n-title="common.close" title="Закрыть"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button>
+        </div>
+
+        <section id="transfer-step-source" class="transfer-step">
+            <div class="transfer-hero">
+                <div class="transfer-hero-icon"><svg class="icon" aria-hidden="true"><use href="#i-transfer"></use></svg></div>
+                <h2 class="transfer-title" data-i18n="transfer.title">Перенесите плейлисты из других сервисов</h2>
+                <p class="transfer-subtitle" data-i18n="transfer.subtitle">Слушайте любимые треки в TTOORRPlayer</p>
+            </div>
+            <h3 class="transfer-question" data-i18n="transfer.from">Откуда перенести?</h3>
+            <div class="transfer-sources">
+                <button class="transfer-source" data-source="spotify" type="button">
+                    <span class="transfer-source-icon spotify">
+                        <svg viewBox="0 0 48 48" aria-hidden="true">
+                            <circle cx="24" cy="24" r="24" fill="#1DB954"/>
+                            <path d="M13.8 19.6c6.8-2 14.6-1.4 20.6 2" fill="none" stroke="#0b1f14" stroke-width="3.4" stroke-linecap="round"/>
+                            <path d="M15.2 25.1c5.6-1.6 11.8-1.1 16.8 1.7" fill="none" stroke="#0b1f14" stroke-width="2.8" stroke-linecap="round"/>
+                            <path d="M16.4 30.1c4.3-1.2 8.9-.8 12.8 1.3" fill="none" stroke="#0b1f14" stroke-width="2.2" stroke-linecap="round"/>
+                        </svg>
+                    </span>
+                    <span class="transfer-source-name" data-i18n="transfer.spotify">Spotify</span>
+                </button>
+                <button class="transfer-source" data-source="yandex" type="button">
+                    <span class="transfer-source-icon yandex">
+                        <svg viewBox="0 0 48 48" aria-hidden="true">
+                            <circle cx="24" cy="24" r="13" fill="none" stroke="#FFCC00" stroke-width="6" stroke-dasharray="62 20" transform="rotate(-45 24 24)"/>
+                            <path d="M27.5 13.5v14.2" fill="none" stroke="#FF4D4D" stroke-width="3" stroke-linecap="round"/>
+                            <path d="M27.5 13.5c3.4.7 5.6 2.4 6.8 5.2" fill="none" stroke="#FF4D4D" stroke-width="3" stroke-linecap="round"/>
+                            <circle cx="24" cy="28.5" r="4" fill="#FF4D4D"/>
+                        </svg>
+                    </span>
+                    <span class="transfer-source-name" data-i18n="transfer.yandex">Яндекс Музыка</span>
+                </button>
+            </div>
+            <p class="transfer-footnote" data-i18n="transfer.footnote">Совпавшие треки возьмутся из вашей библиотеки, остальные добавятся как онлайн-треки и загрузятся при первом воспроизведении.</p>
+        </section>
+
+        <section id="transfer-step-yandex" class="transfer-step" hidden>
+            <h2 class="transfer-heading" data-i18n="transfer.yandexTitle">Укажите ссылку на плейлист, который хотите перенести</h2>
+            <p class="transfer-sub" data-i18n="transfer.yandexSub">Скопируйте ссылку на свой плейлист в Яндекс Музыке</p>
+            <div class="transfer-account">
+                <span id="yandex-account-status" class="transfer-account-status"></span>
+                <button id="yandex-login-btn" class="transfer-link" type="button" data-i18n="transfer.yandexLogin">Войти</button>
+                <button id="yandex-logout-btn" class="transfer-link" type="button" data-i18n="transfer.yandexLogout" hidden>Выйти</button>
+            </div>
+            <button id="yandex-help-toggle" class="transfer-link" type="button"><svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg><span data-i18n="transfer.howFindLink">Как найти ссылку на плейлист?</span></button>
+            <div id="yandex-help" class="transfer-help" hidden data-i18n="transfer.yandexHelp"></div>
+            <div id="yandex-fields" class="transfer-fields"></div>
+            <button id="yandex-add-more" class="transfer-add-more" type="button"><span class="transfer-plus">+</span><span data-i18n="transfer.addMore">Добавить ещё один плейлист</span></button>
+            <div id="yandex-error" class="dialog-error"></div>
+            <div class="transfer-note" data-i18n="transfer.yandexNote">Плейлист должен быть публичным, проверьте настройки приватности</div>
+            <div class="transfer-actions">
+                <button id="yandex-submit" class="btn primary transfer-primary" type="button" data-i18n="transfer.next">Далее</button>
+            </div>
+        </section>
+
+        <section id="transfer-step-spotify" class="transfer-step" hidden>
+            <h2 class="transfer-heading" data-i18n="transfer.spotifyTitle">Загрузите файл со списком треков из Spotify</h2>
+            <button id="spotify-help-toggle" class="transfer-link transfer-link-center" type="button" data-i18n="transfer.howFindFile">Как найти файл?</button>
+            <div id="spotify-instructions" class="transfer-instructions">
+                <div class="transfer-instruction">
+                    <span class="transfer-instruction-icon"><svg class="icon" aria-hidden="true"><use href="#i-user"></use></svg></span>
+                    <span data-i18n="transfer.spotifyStep1">Откройте Spotify.com на компьютере и перейдите в раздел «Аккаунт» в правом верхнем углу</span>
+                </div>
+                <div class="transfer-instruction">
+                    <span class="transfer-instruction-icon"><svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg></span>
+                    <span data-i18n="transfer.spotifyStep2">Выберите раздел «Настройки конфиденциальности»</span>
+                </div>
+                <div class="transfer-instruction">
+                    <span class="transfer-instruction-icon"><svg class="icon" aria-hidden="true"><use href="#i-import"></use></svg></span>
+                    <span data-i18n="transfer.spotifyStep3">Найдите пункт «Скачивание данных» в самом низу страницы</span>
+                </div>
+                <div class="transfer-instruction">
+                    <span class="transfer-instruction-icon"><svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg></span>
+                    <span data-i18n="transfer.spotifyStep4">Нажмите кнопку «Начать»</span>
+                </div>
+                <div class="transfer-instruction">
+                    <span class="transfer-instruction-icon"><svg class="icon" aria-hidden="true"><use href="#i-mail"></use></svg></span>
+                    <span><span data-i18n="transfer.spotifyStep5a">Spotify отправит вам email с архивом. Найдите в архиве файл</span> <b>YourLibrary.json</b> <span data-i18n="transfer.spotifyStep5b">и загрузите его в этом окне на компьютере.</span></span>
+                </div>
+            </div>
+            <p class="transfer-sub transfer-file-hint" data-i18n="transfer.fileHint">Подойдут YourLibrary.json, JSON, CSV или TXT со списком треков</p>
+            <div id="spotify-error" class="dialog-error"></div>
+            <input id="transfer-spotify-file" type="file" accept=".json,.csv,.txt,application/json,text/csv,text/plain" hidden>
+            <div class="transfer-actions">
+                <button id="spotify-submit" class="btn primary transfer-primary" type="button"><svg class="icon" aria-hidden="true"><use href="#i-import"></use></svg><span data-i18n="transfer.uploadFile">Загрузить файл</span></button>
+            </div>
+        </section>
+
+        <section id="transfer-step-progress" class="transfer-step" hidden>
+            <div class="transfer-progress-center">
+                <span class="spinner"></span>
+                <h2 id="transfer-progress-title" class="transfer-heading" data-i18n="transfer.progressTitle">Переносим плейлисты…</h2>
+                <p id="transfer-progress-text" class="transfer-sub"></p>
+                <div class="transfer-progress-bar"><div id="transfer-progress-fill"></div></div>
+            </div>
+        </section>
+
+        <section id="transfer-step-result" class="transfer-step" hidden>
+            <div class="transfer-result-icon"><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg></div>
+            <h2 id="transfer-result-title" class="transfer-heading"></h2>
+            <div id="transfer-result-list" class="transfer-result-list"></div>
+            <div class="transfer-actions">
+                <button id="transfer-open-playlist" class="btn primary" type="button" hidden data-i18n="transfer.openPlaylist">Открыть плейлист</button>
+                <button id="transfer-done" class="btn" type="button" data-i18n="transfer.done">Готово</button>
+            </div>
+        </section>
+    </div>
+</dialog>
+
+<dialog id="add-to-playlist-dialog" class="dialog">
+    <div class="dialog-form">
+        <h2 class="dialog-title" data-i18n="dialog.addToPlaylistTitle">В какой плейлист добавить?</h2>
+        <div id="add-to-playlist-list" class="dialog-list"></div>
+        <div class="dialog-actions">
+            <button id="add-to-playlist-cancel" class="btn" type="button" data-i18n="common.cancel">Отмена</button>
+        </div>
+    </div>
+</dialog>
+
+<dialog id="playlist-picker-dialog" class="dialog dialog-wide">
+    <div class="dialog-form">
+        <h2 id="playlist-picker-title" class="dialog-title"></h2>
+        <input id="playlist-picker-search" class="text-input" type="search" data-i18n-placeholder="top.search" placeholder="Поиск…" autocomplete="off">
+        <div id="playlist-picker-list" class="dialog-list picker-list"></div>
+        <div class="dialog-actions">
+            <button id="playlist-picker-cancel" class="btn" type="button" data-i18n="common.close">Закрыть</button>
+            <button id="playlist-picker-add" class="btn primary" type="button" data-i18n="common.add">Добавить</button>
+        </div>
+    </div>
+</dialog>
+
+<dialog id="eq-dialog" class="dialog dialog-wide">
+    <form id="eq-form" class="dialog-form" method="dialog">
+        <h2 class="dialog-title" data-i18n="eq.title">Эквалайзер</h2>
+        <label class="checkbox-row"><input id="eq-enabled" type="checkbox"><span data-i18n="eq.enabled">Включить эквалайзер</span></label>
+        <div class="eq-preset-row">
+            <label class="field-label" for="eq-preset" data-i18n="eq.preset">Пресет</label>
+            <select id="eq-preset" class="select-input"></select>
+        </div>
+        <div id="eq-sliders" class="eq-sliders"></div>
+        <div id="eq-error" class="dialog-error"></div>
+        <div class="dialog-actions">
+            <button id="eq-reset" class="btn" type="button" data-i18n="eq.reset">Сбросить</button>
+            <button id="eq-save" class="btn" type="button" data-i18n="eq.savePreset">Сохранить свой пресет</button>
+            <button id="eq-close" class="btn primary" type="submit" data-i18n="common.close">Закрыть</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog id="sleep-dialog" class="dialog">
+    <form id="sleep-form" class="dialog-form" method="dialog">
+        <h2 class="dialog-title" data-i18n="sleep.title">Таймер сна</h2>
+        <div class="sleep-options">
+            <button type="button" class="btn sleep-option" data-minutes="15">15</button>
+            <button type="button" class="btn sleep-option" data-minutes="30">30</button>
+            <button type="button" class="btn sleep-option" data-minutes="45">45</button>
+            <button type="button" class="btn sleep-option" data-minutes="60">60</button>
+            <button type="button" class="btn sleep-option" data-minutes="90">90</button>
+        </div>
+        <div class="sleep-custom">
+            <label class="field-label" for="sleep-minutes" data-i18n="sleep.custom">Своё значение</label>
+            <input id="sleep-minutes" class="text-input" type="number" min="1" max="600" value="30">
+            <button id="sleep-start" class="btn primary" type="button" data-i18n="sleep.set">Запустить</button>
+            <button id="sleep-stop" class="btn" type="button" data-i18n="sleep.stop">Остановить</button>
+        </div>
+        <div id="sleep-status" class="muted"></div>
+        <div class="dialog-actions">
+            <button class="btn" type="submit" data-i18n="common.close">Закрыть</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog id="theme-dialog" class="dialog dialog-wide">
+    <div class="dialog-form">
+        <h2 class="dialog-title" data-i18n="themes.title">Темы оформления</h2>
+        <div id="theme-grid" class="theme-grid"></div>
+        <div class="dialog-actions">
+            <button id="theme-close" class="btn" type="button" data-i18n="common.close">Закрыть</button>
+        </div>
+    </div>
+</dialog>
+
+<dialog id="track-menu-dialog" class="dialog">
+    <div class="dialog-form">
+        <h2 id="track-menu-title" class="dialog-title"></h2>
+        <div id="track-menu-actions" class="menu-actions"></div>
+        <div class="dialog-actions">
+            <button id="track-menu-cancel" class="btn" type="button" data-i18n="common.cancel">Отмена</button>
+        </div>
+    </div>
+</dialog>
+
+<script src="audio.js"></script>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
