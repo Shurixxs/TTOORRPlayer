@@ -2,7 +2,7 @@
 
 # 🎵 TTOORRPlayer
 
-**Локальный музыкальный плеер для Windows** — библиотека, онлайн-треки, перенос плейлистов из Spotify и Яндекс Музыки, эквалайзер, темы и прозрачность окна.
+**Локальный музыкальный плеер для Windows** — библиотека, онлайн-треки, перенос плейлистов из Spotify и Яндекс Музыки, эквалайзер, темы и прозрачность окна. позор моего скрина не будет забыт
 
 [![Release](https://img.shields.io/github/v/release/Shurixxs/TTOORRPlayer?style=flat-square&color=5b8cff)](https://github.com/Shurixxs/TTOORRPlayer/releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-22c55e?style=flat-square)](LICENSE)
