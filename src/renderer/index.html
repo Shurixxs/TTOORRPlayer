@@ -53,6 +53,13 @@
 <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
 <symbol id="i-lock" viewBox="0 0 24 24"><path d="M7 11V8a5 5 0 0 1 10 0v3 M6 11h12v9H6z"/></symbol>
 <symbol id="i-mail" viewBox="0 0 24 24"><path d="M4 6h16v12H4z M4 7l8 6 8-6"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.9-3 M4 4v4h4 M4 13a8 8 0 0 0 14.9 3 M20 20v-4h-4"/></symbol>
+<symbol id="i-thumb-up" viewBox="0 0 24 24"><path d="M7 10v11H4V10z M7 10l4-7a2 2 0 0 1 3.5 1.5L13 9h5a2 2 0 0 1 2 2.4l-1.4 7A2 2 0 0 1 16.6 20H7"/></symbol>
+<symbol id="i-skip" viewBox="0 0 24 24"><path d="M5 5l9 7-9 7z M19 5v14"/></symbol>
+<symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M12 16v-4 M12 8h.01"/></symbol>
+<symbol id="i-duplicates" viewBox="0 0 24 24"><path d="M9 9h11v11H9z M4 15V4h11"/></symbol>
+<symbol id="i-mini" viewBox="0 0 24 24"><path d="M3 5h18v14H3z M13 13h6v4h-6z"/></symbol>
 </svg>
 
 <div id="app" class="app">
@@ -91,6 +98,8 @@
             <button class="nav-item" data-view="albums"><svg class="icon" aria-hidden="true"><use href="#i-disc"></use></svg><span data-i18n="nav.albums">Альбомы</span></button>
             <button class="nav-item" data-view="artists"><svg class="icon" aria-hidden="true"><use href="#i-user"></use></svg><span data-i18n="nav.artists">Исполнители</span></button>
             <button class="nav-item" data-view="favorites"><svg class="icon" aria-hidden="true"><use href="#i-heart"></use></svg><span data-i18n="nav.favorites">Избранное</span></button>
+            <button class="nav-item" data-view="stats"><svg class="icon" aria-hidden="true"><use href="#i-visualizer"></use></svg><span data-i18n="nav.stats">Статистика</span></button>
+            <button class="nav-item" data-view="duplicates"><svg class="icon" aria-hidden="true"><use href="#i-duplicates"></use></svg><span data-i18n="nav.duplicates">Дубликаты</span></button>
         </div>
         <div class="nav-group">
             <div class="nav-title-row">
@@ -100,9 +109,13 @@
             <div id="playlist-nav" class="playlist-nav"></div>
         </div>
         <div class="nav-group">
-            <div class="nav-title" data-i18n="nav.smart">Умные плейлисты</div>
+            <div class="nav-title-row">
+                <span class="nav-title" data-i18n="nav.smart">Умные плейлисты</span>
+                <button id="new-smart-btn" class="icon-btn small" type="button" data-i18n-title="nav.addSmart" title="Новое умное правило"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg></button>
+            </div>
             <button class="nav-item" data-view="recent-added"><svg class="icon" aria-hidden="true"><use href="#i-clock"></use></svg><span data-i18n="nav.recentAdded">Недавно добавленные</span></button>
             <button class="nav-item" data-view="recent-played"><svg class="icon" aria-hidden="true"><use href="#i-clock"></use></svg><span data-i18n="nav.recentPlayed">Недавно прослушанные</span></button>
+            <div id="smart-nav" class="smart-nav"></div>
         </div>
         <div class="sidebar-spacer"></div>
         <button class="nav-item" data-view="settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"></use></svg><span data-i18n="nav.settings">Настройки</span></button>
@@ -115,14 +128,15 @@
                 <input id="search-input" class="search-input" type="search" data-i18n-placeholder="top.search" placeholder="Поиск по названию, исполнителю, альбому…" autocomplete="off" spellcheck="false">
             </div>
             <div class="topbar-actions">
-                <button id="add-files-btn" class="btn"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg><span data-i18n="top.addFiles">Файлы</span></button>
-                <button id="add-folder-btn" class="btn"><svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg><span data-i18n="top.addFolder">Папка</span></button>
-                <button id="transfer-btn" class="btn" data-i18n-title="transfer.buttonTitle" title="Перенос плейлистов из других сервисов"><svg class="icon" aria-hidden="true"><use href="#i-transfer"></use></svg><span data-i18n="top.transfer">Из сервисов</span></button>
-                <button id="import-m3u-btn" class="btn" data-i18n-title="top.importM3u" title="Импорт плейлиста M3U/PLS"><svg class="icon" aria-hidden="true"><use href="#i-import"></use></svg><span data-i18n="top.import">Импорт</span></button>
+                <button id="add-files-btn" class="btn icon-only" data-i18n-title="top.addFiles" title="Файлы"><svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg><span data-i18n="top.addFiles">Файлы</span></button>
+                <button id="add-folder-btn" class="btn icon-only" data-i18n-title="top.addFolder" title="Папка"><svg class="icon" aria-hidden="true"><use href="#i-folder"></use></svg><span data-i18n="top.addFolder">Папка</span></button>
+                <button id="transfer-btn" class="btn icon-only" data-i18n-title="transfer.buttonTitle" title="Перенос плейлистов из других сервисов"><svg class="icon" aria-hidden="true"><use href="#i-transfer"></use></svg><span data-i18n="top.transfer">Из сервисов</span></button>
+                <button id="import-m3u-btn" class="btn icon-only" data-i18n-title="top.importM3u" title="Импорт плейлиста M3U/PLS"><svg class="icon" aria-hidden="true"><use href="#i-import"></use></svg><span data-i18n="top.import">Импорт</span></button>
                 <button id="theme-btn" class="icon-btn" data-i18n-title="top.theme" title="Сменить тему"><svg class="icon" aria-hidden="true"><use href="#i-palette"></use></svg></button>
                 <button id="language-btn" class="btn lang-btn" data-i18n-title="top.language" title="Сменить язык">RU</button>
             </div>
         </header>
+        <div id="library-progress" class="library-progress" hidden aria-hidden="true"><span id="library-progress-fill" class="library-progress-fill"></span></div>
         <section id="view" class="view"></section>
         <div id="visualizer-wrap" class="visualizer-wrap" hidden>
             <canvas id="visualizer" class="visualizer"></canvas>
@@ -180,10 +194,13 @@
         </div>
         <div class="player-right">
             <button id="lyrics-btn" class="icon-btn" data-i18n-title="player.lyrics" title="Текст песни"><svg class="icon" aria-hidden="true"><use href="#i-text"></use></svg></button>
+            <button id="queue-btn" class="icon-btn" data-i18n-title="player.queue" title="Очередь"><svg class="icon" aria-hidden="true"><use href="#i-queue"></use></svg></button>
+            <span class="player-divider" aria-hidden="true"></span>
             <button id="visualizer-btn" class="icon-btn" data-i18n-title="player.visualization" title="Визуализация"><svg class="icon" aria-hidden="true"><use href="#i-visualizer"></use></svg></button>
             <button id="eq-btn" class="icon-btn" data-i18n-title="player.equalizer" title="Эквалайзер"><svg class="icon" aria-hidden="true"><use href="#i-equalizer"></use></svg></button>
             <button id="sleep-btn" class="icon-btn sleep-btn" data-i18n-title="player.sleep" title="Таймер сна"><svg class="icon" aria-hidden="true"><use href="#i-clock"></use></svg><span id="sleep-badge" class="sleep-badge" hidden></span></button>
-            <button id="queue-btn" class="icon-btn" data-i18n-title="player.queue" title="Очередь"><svg class="icon" aria-hidden="true"><use href="#i-queue"></use></svg></button>
+            <button id="mini-btn" class="icon-btn" data-i18n-title="nav.mini" title="Мини-плеер" hidden><svg class="icon" aria-hidden="true"><use href="#i-mini"></use></svg></button>
+            <span class="player-divider" aria-hidden="true"></span>
             <button id="mute-btn" class="icon-btn" data-i18n-title="player.mute" title="Без звука"><svg class="icon" aria-hidden="true"><use href="#i-volume"></use></svg></button>
             <input id="volume-bar" class="range volume-range" type="range" min="0" max="100" value="80" aria-label="Громкость">
         </div>
@@ -403,6 +420,16 @@
     </div>
 </dialog>
 
+<dialog id="track-info-dialog" class="dialog dialog-wide">
+    <div class="dialog-form">
+        <h2 class="dialog-title" data-i18n="context.trackInfo">Инфо о треке</h2>
+        <div id="track-info-body" class="track-info-list"></div>
+        <div class="dialog-actions">
+            <button id="track-info-close" class="btn primary" type="button" data-i18n="common.close">Закрыть</button>
+        </div>
+    </div>
+</dialog>
+
 <dialog id="track-menu-dialog" class="dialog">
     <div class="dialog-form">
         <h2 id="track-menu-title" class="dialog-title"></h2>
@@ -411,6 +438,82 @@
             <button id="track-menu-cancel" class="btn" type="button" data-i18n="common.cancel">Отмена</button>
         </div>
     </div>
+</dialog>
+
+<dialog id="track-edit-dialog" class="dialog dialog-wide track-edit-dialog">
+    <form id="track-edit-form" class="dialog-form" method="dialog" novalidate>
+        <h2 class="dialog-title" data-i18n="edit.title">Редактировать метаданные</h2>
+        <div class="track-edit-grid">
+            <label class="track-edit-field">
+                <span class="field-label" data-i18n="edit.fieldTitle">Название</span>
+                <input id="edit-title" class="text-input" type="text" autocomplete="off" maxlength="300">
+            </label>
+            <label class="track-edit-field">
+                <span class="field-label" data-i18n="edit.fieldArtist">Исполнитель</span>
+                <input id="edit-artist" class="text-input" type="text" autocomplete="off" maxlength="300">
+            </label>
+            <label class="track-edit-field">
+                <span class="field-label" data-i18n="edit.fieldAlbum">Альбом</span>
+                <input id="edit-album" class="text-input" type="text" autocomplete="off" maxlength="300">
+            </label>
+            <label class="track-edit-field">
+                <span class="field-label" data-i18n="edit.fieldGenre">Жанр</span>
+                <input id="edit-genre" class="text-input" type="text" autocomplete="off" maxlength="200">
+            </label>
+            <label class="track-edit-field">
+                <span class="field-label" data-i18n="edit.fieldYear">Год</span>
+                <input id="edit-year" class="text-input" type="number" min="1000" max="9999" step="1" inputmode="numeric">
+            </label>
+            <label class="track-edit-field">
+                <span class="field-label" data-i18n="edit.fieldTrackNo">Номер трека</span>
+                <input id="edit-trackno" class="text-input" type="number" min="1" max="9999" step="1" inputmode="numeric">
+            </label>
+        </div>
+        <label class="track-edit-field">
+            <span class="field-label" data-i18n="edit.fieldLyrics">Текст песни</span>
+            <textarea id="edit-lyrics" class="text-input track-edit-lyrics" rows="5" spellcheck="false"></textarea>
+        </label>
+        <div class="track-edit-cover">
+            <div class="track-edit-cover-preview">
+                <img id="edit-cover-img" alt="" hidden>
+                <svg id="edit-cover-fallback" class="icon" aria-hidden="true"><use href="#i-music"></use></svg>
+            </div>
+            <div class="track-edit-cover-actions">
+                <span class="field-label" data-i18n="edit.fieldCover">Обложка</span>
+                <div class="settings-buttons">
+                    <button id="edit-cover-choose" class="btn small-btn" type="button" data-i18n="edit.chooseCover">Выбрать файл</button>
+                    <button id="edit-cover-remove" class="btn small-btn" type="button" data-i18n="edit.removeCover">Убрать</button>
+                </div>
+                <div class="setting-hint" data-i18n="edit.coverHint">JPG, PNG, WebP или GIF до 12 МБ</div>
+            </div>
+        </div>
+        <label class="checkbox-row" id="edit-write-file-row">
+            <input id="edit-write-file" type="checkbox" checked>
+            <span data-i18n="edit.writeToFile">Записать теги в файл</span>
+        </label>
+        <div id="edit-write-file-hint" class="setting-hint" data-i18n="edit.writeToFileHint">Изменения будут записаны в аудиофайл. Для онлайн-треков меняется только библиотека.</div>
+        <div id="edit-error" class="dialog-error"></div>
+        <div class="dialog-actions">
+            <button id="edit-cancel" class="btn" type="button" data-i18n="common.cancel">Отмена</button>
+            <button id="edit-save" class="btn primary" type="submit" data-i18n="common.save">Сохранить</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog id="smart-dialog" class="dialog">
+    <form id="smart-form" class="dialog-form" method="dialog">
+        <h2 class="dialog-title" data-i18n="smart.addTitle">Новое умное правило</h2>
+        <label class="field-label" for="smart-label" data-i18n="smart.fieldLabel">Название (необязательно)</label>
+        <input id="smart-label" class="text-input" type="text" autocomplete="off" maxlength="80">
+        <label class="field-label" for="smart-type" data-i18n="smart.fieldType">Тип правила</label>
+        <select id="smart-type" class="select-input"></select>
+        <div id="smart-params" class="smart-params"></div>
+        <div id="smart-error" class="dialog-error"></div>
+        <div class="dialog-actions">
+            <button id="smart-cancel" class="btn" type="button" data-i18n="common.cancel">Отмена</button>
+            <button id="smart-save" class="btn primary" type="submit" data-i18n="common.add">Добавить</button>
+        </div>
+    </form>
 </dialog>
 
 <script src="audio.js"></script>

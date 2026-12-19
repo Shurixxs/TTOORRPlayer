@@ -425,7 +425,8 @@ class OnlineService {
             throw new Error('Оффлайн-режим включён: трек не загружен в кэш');
         }
         if (this.pending.has(track.url)) {
-            await this.pending.get(track.url).catch(() => {});
+            // Не глотаем ошибку параллельной загрузки — пусть вызывающий получит её причину.
+            await this.pending.get(track.url);
             return this.database.getTrack(trackId);
         }
         const task = (async () => {

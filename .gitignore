@@ -1,11 +1,54 @@
+# Зависимости
 node_modules/
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Сборка
 dist/
 out/
-*.log
-.DS_Store
+build/Release/
 
-# Локальные данные приложения
+# Сторонние бинарники (скачать перед сборкой, см. README)
+vendor/yt-dlp.exe
+vendor/*.pdb
+vendor/*.zip
+
+# Локальные данные приложения (~/.ttoorrplayer)
+.ttoorrplayer/
 library.db
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+settings.json
 covers/
 cache/
-*.db
+cookies*.txt
+cookies.sqlite
+*.session
+
+# Логи и временные файлы
+*.log
+*.tmp
+*.temp
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.DS_Store
+
+# Окружение и секреты
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Служебные материалы разработки (локальные пути, черновики)
+HANDOFF.md
+.agent-index/
+.agent-state/
+design-context/

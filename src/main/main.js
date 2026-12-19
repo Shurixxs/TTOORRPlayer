@@ -5,7 +5,7 @@
 
 const {
     app, BrowserWindow, dialog, ipcMain, Menu, Notification,
-    Tray, nativeImage, globalShortcut, shell, session
+    Tray, nativeImage, globalShortcut, shell, session, screen
 } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
@@ -40,7 +40,12 @@ let ytdlpPath = null;
 let ytdlpVersion = null;
 let watchers = new Map();
 let rescanTimers = new Map();
+const selfWriteGuard = new Map();
 let currentTrackInfo = null;
+let currentPlayEvent = null;
+let miniWindow = null;
+let miniState = null;
+let miniOpenedByMinimize = false;
 
 function resolveDataDir() {
     const argument = process.argv.find((value) => value.startsWith('--data='));
@@ -88,9 +93,20 @@ function isTrustedSender(event) {
     }
 }
 
-function safeHandle(channel, handler) {
+function isMiniSender(event) {
+    try {
+        const url = event.senderFrame ? event.senderFrame.url : '';
+        return typeof url === 'string'
+            && url.startsWith('file://')
+            && url.includes('/src/renderer/mini.html');
+    } catch (error) {
+        return false;
+    }
+}
+
+function safeHandle(channel, handler, senderCheck = isTrustedSender) {
     ipcMain.handle(channel, async (event, ...args) => {
-        if (!isTrustedSender(event)) {
+        if (!senderCheck(event)) {
             return { ok: false, error: 'Доступ запрещён' };
         }
         try {
@@ -233,7 +249,23 @@ function createWindow() {
             window.hide();
         }
     });
+    window.on('minimize', () => {
+        const opts = miniSettings();
+        if (opts.enabled && opts.onMinimize) {
+            miniOpenedByMinimize = true;
+            showMiniWindow();
+        }
+    });
+    window.on('restore', () => {
+        if (miniOpenedByMinimize) {
+            miniOpenedByMinimize = false;
+            hideMiniWindow();
+        }
+    });
     window.on('closed', () => {
+        if (miniWindow && !miniWindow.isDestroyed() && miniSettings().closeWithMain) {
+            closeMiniWindow();
+        }
         mainWindow = null;
     });
     window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -263,12 +295,168 @@ function sendCommand(command) {
     sendToRenderer('player:command', command);
 }
 
+function miniSettings() {
+    const current = settings ? settings.getSettings() : {};
+    return {
+        enabled: Boolean(current.miniPlayerEnabled),
+        onMinimize: Boolean(current.miniPlayerOnMinimize),
+        closeWithMain: Boolean(current.miniPlayerCloseWithMain),
+        skipTaskbar: Boolean(current.miniPlayerSkipTaskbar)
+    };
+}
+
+function sendToMini(channel, payload) {
+    if (miniWindow && !miniWindow.isDestroyed()) {
+        miniWindow.webContents.send(channel, payload);
+    }
+}
+
+function pushMiniState() {
+    sendToMini('mini:state-changed', miniState);
+}
+
+function createMiniWindow() {
+    if (miniWindow && !miniWindow.isDestroyed()) {
+        return miniWindow;
+    }
+    const opts = miniSettings();
+    const width = 400;
+    const height = 112;
+    const window = new BrowserWindow({
+        width,
+        height,
+        frame: false,
+        transparent: true,
+        backgroundColor: '#00000000',
+        alwaysOnTop: true,
+        resizable: false,
+        maximizable: false,
+        minimizable: false,
+        fullscreenable: false,
+        skipTaskbar: opts.skipTaskbar,
+        hasShadow: false,
+        show: false,
+        title: APP_NAME + ' — ' + localized('Мини-плеер', 'Mini player'),
+        icon: path.join(__dirname, '..', 'renderer', 'assets', 'app_icon.png'),
+        autoHideMenuBar: true,
+        webPreferences: {
+            preload: path.join(__dirname, '..', 'preload.js'),
+            contextIsolation: true,
+            nodeIntegration: false,
+            sandbox: true,
+            spellcheck: false,
+            devTools: !app.isPackaged
+        }
+    });
+    miniWindow = window;
+    window.removeMenu();
+    try {
+        const area = screen.getPrimaryDisplay().workArea;
+        window.setPosition(
+            Math.round(area.x + area.width - width - 24),
+            Math.round(area.y + area.height - height - 24));
+    } catch (error) {
+        // ignore
+    }
+    window.setAlwaysOnTop(true, 'floating');
+    window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    window.webContents.on('will-navigate', (event) => event.preventDefault());
+    window.webContents.on('did-finish-load', () => {
+        pushMiniState();
+    });
+    window.once('ready-to-show', () => {
+        if (!window.isDestroyed() && miniSettings().enabled) {
+            window.show();
+            pushMiniState();
+        }
+    });
+    window.on('closed', () => {
+        if (miniWindow === window) {
+            miniWindow = null;
+        }
+    });
+    window.loadFile(path.join(__dirname, '..', 'renderer', 'mini.html'));
+    return window;
+}
+
+function showMiniWindow() {
+    if (!miniSettings().enabled) {
+        return;
+    }
+    const window = createMiniWindow();
+    if (!window.webContents.isLoading()) {
+        if (window.isMinimized()) {
+            window.restore();
+        }
+        window.show();
+        window.setAlwaysOnTop(true, 'floating');
+        pushMiniState();
+    }
+}
+
+function hideMiniWindow() {
+    if (miniWindow && !miniWindow.isDestroyed()) {
+        miniWindow.hide();
+    }
+}
+
+function closeMiniWindow() {
+    const window = miniWindow;
+    miniWindow = null;
+    if (window && !window.isDestroyed()) {
+        try {
+            window.destroy();
+        } catch (error) {
+            // ignore
+        }
+    }
+}
+
+function toggleMiniWindow() {
+    const opts = miniSettings();
+    if (!opts.enabled) {
+        return { ok: true, enabled: false, visible: false };
+    }
+    const visible = Boolean(miniWindow && !miniWindow.isDestroyed() && miniWindow.isVisible());
+    if (visible) {
+        miniWindow.hide();
+        return { ok: true, enabled: true, visible: false };
+    }
+    miniOpenedByMinimize = false;
+    showMiniWindow();
+    return { ok: true, enabled: true, visible: true };
+}
+
+function applyMiniSettings(wasEnabled) {
+    const opts = miniSettings();
+    if (!opts.enabled) {
+        miniOpenedByMinimize = false;
+        closeMiniWindow();
+        updateTrayMenu();
+        return;
+    }
+    if (miniWindow && !miniWindow.isDestroyed()) {
+        try {
+            miniWindow.setSkipTaskbar(opts.skipTaskbar);
+        } catch (error) {
+            // ignore
+        }
+        miniWindow.setTitle(APP_NAME + ' — ' + localized('Мини-плеер', 'Mini player'));
+    }
+    if (!wasEnabled) {
+        miniOpenedByMinimize = false;
+        showMiniWindow();
+    }
+    updateTrayMenu();
+}
+
 function trayLabels() {
     return {
         playPause: localized('Плей/пауза', 'Play/Pause'),
         next: localized('Следующий трек', 'Next track'),
         prev: localized('Предыдущий трек', 'Previous track'),
         show: localized('Показать окно', 'Show window'),
+        mini: localized('Мини-плеер', 'Mini player'),
         quit: localized('Выход', 'Quit')
     };
 }
@@ -278,15 +466,19 @@ function updateTrayMenu() {
         return;
     }
     const labels = trayLabels();
-    const menu = Menu.buildFromTemplate([
+    const template = [
         { label: labels.playPause, click: () => sendCommand('play-pause') },
         { label: labels.prev, click: () => sendCommand('prev') },
         { label: labels.next, click: () => sendCommand('next') },
         { type: 'separator' },
-        { label: labels.show, click: showWindow },
-        { type: 'separator' },
-        { label: labels.quit, click: () => { forceQuit = true; app.quit(); } }
-    ]);
+        { label: labels.show, click: showWindow }
+    ];
+    if (miniSettings().enabled) {
+        template.push({ label: labels.mini, click: () => toggleMiniWindow() });
+    }
+    template.push({ type: 'separator' });
+    template.push({ label: labels.quit, click: () => { forceQuit = true; app.quit(); } });
+    const menu = Menu.buildFromTemplate(template);
     tray.setContextMenu(menu);
     if (currentTrackInfo) {
         tray.setToolTip(APP_NAME + ' — ' + currentTrackInfo.title);
@@ -342,6 +534,13 @@ function registerMediaKeys() {
 
 function scheduleFolderRescan(folder) {
     const key = path.resolve(folder);
+    const guardUntil = selfWriteGuard.get(key);
+    if (guardUntil) {
+        if (Date.now() < guardUntil) {
+            return;
+        }
+        selfWriteGuard.delete(key);
+    }
     if (rescanTimers.has(key)) {
         clearTimeout(rescanTimers.get(key));
     }
@@ -350,6 +549,30 @@ function scheduleFolderRescan(folder) {
         await rescanFolder(key);
         sendToRenderer('library:changed');
     }, 2000));
+}
+
+// Своя запись тегов не должна запускать watcher-пересканирование папки.
+function suppressWatcherRescan(filePath) {
+    let folders = [];
+    try {
+        folders = settings ? settings.getSettings().libraryFolders : [];
+    } catch (error) {
+        folders = [];
+    }
+    const resolved = path.resolve(filePath);
+    for (const folder of folders) {
+        const folderKey = path.resolve(folder);
+        const relative = path.relative(folderKey, resolved);
+        if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) {
+            continue;
+        }
+        const pending = rescanTimers.get(folderKey);
+        if (pending) {
+            clearTimeout(pending);
+            rescanTimers.delete(folderKey);
+        }
+        selfWriteGuard.set(folderKey, Date.now() + 4000);
+    }
 }
 
 async function rescanFolder(folder) {
@@ -539,6 +762,7 @@ function registerIpc() {
     });
 
     safeHandle('settings:update', (patch) => {
+        const beforeMini = miniSettings();
         const updated = settings.updateSettings(patch);
         applyTraySetting();
         registerMediaKeys();
@@ -552,8 +776,66 @@ function registerIpc() {
                 || Object.prototype.hasOwnProperty.call(patch || {}, 'windowBlur')) {
             applyWindowAppearance();
         }
+        const miniKeys = ['miniPlayerEnabled', 'miniPlayerOnMinimize', 'miniPlayerCloseWithMain', 'miniPlayerSkipTaskbar'];
+        if (miniKeys.some((key) => patch && Object.prototype.hasOwnProperty.call(patch, key))) {
+            applyMiniSettings(beforeMini.enabled);
+        } else if (patch && Object.prototype.hasOwnProperty.call(patch, 'language')
+                && miniWindow && !miniWindow.isDestroyed()) {
+            miniWindow.setTitle(APP_NAME + ' — ' + localized('Мини-плеер', 'Mini player'));
+        }
         return { ok: true, settings: updated, cache: online.cacheInfo() };
     });
+
+    safeHandle('mini:update-state', (state) => {
+        miniState = state && typeof state === 'object' ? state : null;
+        if (miniWindow && !miniWindow.isDestroyed()) {
+            miniWindow.webContents.send('mini:state-changed', miniState);
+        }
+        return { ok: true };
+    });
+
+    safeHandle('mini:toggle', () => toggleMiniWindow());
+
+    safeHandle('mini:state', () => ({ ok: true, state: miniState }), isMiniSender);
+
+    safeHandle('mini:command', (command) => {
+        if (command === 'play-pause' || command === 'next' || command === 'prev') {
+            sendCommand(command);
+            return { ok: true };
+        }
+        if (command && typeof command === 'object') {
+            if (command.action === 'seek') {
+                const seconds = Number(command.seconds);
+                if (Number.isFinite(seconds)) {
+                    sendCommand({ action: 'seek', seconds: Math.max(0, seconds) });
+                }
+                return { ok: true };
+            }
+            if (command.action === 'volume') {
+                const value = Number(command.value);
+                if (Number.isFinite(value)) {
+                    sendCommand({ action: 'volume', value: Math.max(0, Math.min(1, value)) });
+                }
+                return { ok: true };
+            }
+            if (command.action === 'toggle-mute') {
+                sendCommand({ action: 'toggle-mute' });
+                return { ok: true };
+            }
+        }
+        throw new Error('Неизвестная команда мини-плеера');
+    }, isMiniSender);
+
+    safeHandle('mini:expand', () => {
+        showWindow();
+        hideMiniWindow();
+        return { ok: true };
+    }, isMiniSender);
+
+    safeHandle('mini:close', () => {
+        hideMiniWindow();
+        return { ok: true };
+    }, isMiniSender);
 
     safeHandle('playback:save', (playback) => {
         settings.savePlayback(playback);
@@ -561,6 +843,57 @@ function registerIpc() {
     });
 
     safeHandle('library:tracks', () => ({ ok: true, tracks: database.getTracks() }));
+
+    const statsRange = (input) => {
+        const source = input && typeof input === 'object' ? input : {};
+        return {
+            from: typeof source.from === 'string' && source.from ? source.from : null,
+            to: typeof source.to === 'string' && source.to ? source.to : null
+        };
+    };
+
+    safeHandle('stats:listening', (range) => {
+        const options = statsRange(range);
+        return { ok: true, stats: database.getListeningStats(options) };
+    });
+
+    safeHandle('stats:top-artists', (range) => {
+        const source = range && typeof range === 'object' ? range : {};
+        const options = Object.assign(statsRange(source), {
+            limit: Number.isFinite(Number(source.limit)) ? Number(source.limit) : 10
+        });
+        return { ok: true, artists: database.getTopArtists(options) };
+    });
+
+    safeHandle('stats:top-genres', (range) => {
+        const source = range && typeof range === 'object' ? range : {};
+        const options = Object.assign(statsRange(source), {
+            limit: Number.isFinite(Number(source.limit)) ? Number(source.limit) : 10
+        });
+        return { ok: true, genres: database.getTopGenres(options) };
+    });
+
+    safeHandle('stats:by-day', (range) => {
+        const options = statsRange(range);
+        return { ok: true, days: database.getListeningByDay(options) };
+    });
+
+    safeHandle('library:smart-tracks', (type, params) => {
+        const source = params && typeof params === 'object' ? params : {};
+        const days = Math.max(1, Math.min(3650, Math.round(Number(source.days) || 30)));
+        const limit = Math.max(1, Math.min(500, Math.round(Number(source.limit) || 100)));
+        const from = new Date(Date.now() - days * 86400000).toISOString();
+        if (type === 'top-month') {
+            return { ok: true, tracks: database.getTopTracks({ from, limit }) };
+        }
+        if (type === 'forgotten') {
+            return { ok: true, tracks: database.getForgottenTracks({ days, limit }) };
+        }
+        if (type === 'favorites-month') {
+            return { ok: true, tracks: database.getFavoriteTracksSince(from, limit) };
+        }
+        throw new Error('Неизвестный тип умного плейлиста');
+    });
 
     safeHandle('library:add-files', async () => {
         const result = await dialog.showOpenDialog(mainWindow, {
@@ -709,6 +1042,18 @@ function registerIpc() {
         return { ok: true, tracks: database.getTracks(), playlists: database.getPlaylists() };
     });
 
+    safeHandle('library:show-in-folder', (filePath) => {
+        if (typeof filePath !== 'string' || !filePath.trim()) {
+            throw new Error('Некорректный путь');
+        }
+        const resolved = path.resolve(filePath);
+        if (!fs.existsSync(resolved)) {
+            throw new Error('Файл не найден');
+        }
+        shell.showItemInFolder(resolved);
+        return { ok: true };
+    });
+
     safeHandle('library:toggle-favorite', (id) => {
         const favorite = database.toggleFavorite(id);
         return { ok: true, favorite, tracks: database.getTracks() };
@@ -717,6 +1062,112 @@ function registerIpc() {
     safeHandle('library:set-pinned', (id, pinned) => {
         database.setPinned(id, Boolean(pinned));
         return { ok: true, track: database.getTrack(id), tracks: database.getTracks() };
+    });
+
+    safeHandle('library:find-duplicates', () => ({ ok: true, groups: database.findDuplicates() }));
+
+    safeHandle('library:choose-cover', async () => {
+        const result = await dialog.showOpenDialog(mainWindow, {
+            title: localized('Выбрать обложку', 'Choose cover'),
+            properties: ['openFile'],
+            filters: [{
+                name: localized('Изображения', 'Images'),
+                extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif']
+            }]
+        });
+        if (result.canceled || result.filePaths.length === 0) {
+            return { ok: true, canceled: true };
+        }
+        const cover = metadata.saveCoverFile(result.filePaths[0], coversDir);
+        if (!cover) {
+            throw new Error(localized('Не удалось сохранить обложку', 'Failed to save cover'));
+        }
+        return { ok: true, cover };
+    });
+
+    safeHandle('library:update-metadata', async (info) => {
+        const source = info && typeof info === 'object' ? info : {};
+        const id = Number(source.id);
+        if (!Number.isInteger(id) || id <= 0) {
+            throw new Error(localized('Некорректный идентификатор трека', 'Invalid track id'));
+        }
+        const track = database.getTrack(id);
+        if (!track) {
+            throw new Error(localized('Трек не найден', 'Track not found'));
+        }
+        const raw = source.patch && typeof source.patch === 'object' ? source.patch : {};
+        const title = String(raw.title === undefined || raw.title === null ? '' : raw.title).trim();
+        if (!title) {
+            throw new Error(localized('Название трека не может быть пустым', 'Track title cannot be empty'));
+        }
+        const textField = (value, max) => String(value === undefined || value === null ? '' : value)
+            .trim()
+            .slice(0, max);
+        const nullableInt = (value, min, max, labelRu, labelEn) => {
+            if (value === undefined || value === null || String(value).trim() === '') {
+                return null;
+            }
+            const number = Number(value);
+            if (!Number.isInteger(number) || number < min || number > max) {
+                throw new Error(localized(labelRu, labelEn));
+            }
+            return number;
+        };
+        let cover = null;
+        if (raw.cover !== undefined && raw.cover !== null && String(raw.cover).trim() !== '') {
+            const coverName = path.basename(String(raw.cover).trim());
+            let coverStat = null;
+            try {
+                coverStat = fs.statSync(path.join(coversDir, coverName));
+            } catch (error) {
+                coverStat = null;
+            }
+            if (!coverStat || !coverStat.isFile()) {
+                throw new Error(localized('Файл обложки не найден', 'Cover file not found'));
+            }
+            cover = coverName;
+        }
+        const patch = {
+            title,
+            artist: textField(raw.artist, 300),
+            album: textField(raw.album, 300),
+            genre: textField(raw.genre, 200),
+            year: nullableInt(raw.year, 1000, 9999,
+                'Год должен быть целым числом от 1000 до 9999',
+                'Year must be an integer from 1000 to 9999'),
+            trackNo: nullableInt(raw.trackNo, 1, 9999,
+                'Номер трека должен быть целым числом от 1 до 9999',
+                'Track number must be an integer from 1 to 9999'),
+            lyrics: String(raw.lyrics === undefined || raw.lyrics === null ? '' : raw.lyrics).slice(0, 200000),
+            cover
+        };
+        let updated = database.updateTrack(id, patch);
+        if (!updated) {
+            throw new Error(localized('Трек не найден', 'Track not found'));
+        }
+        let warning = null;
+        if (source.writeToFile && updated.source === 'local' && updated.path) {
+            if (!fs.existsSync(updated.path)) {
+                warning = localized('файл не найден', 'file not found');
+            } else {
+                try {
+                    suppressWatcherRescan(updated.path);
+                    const coverPath = updated.cover ? path.join(coversDir, updated.cover) : null;
+                    const stats = metadata.writeTagsToFile(updated.path, updated, coverPath);
+                    updated = database.updateTrack(id, {
+                        fileSize: stats.fileSize,
+                        fileMtime: stats.fileMtime
+                    });
+                } catch (error) {
+                    warning = errorMessage(error);
+                }
+            }
+        }
+        const result = { ok: true, track: updated, tracks: database.getTracks() };
+        if (warning) {
+            result.warning = warning;
+        }
+        return result;
     });
 
     safeHandle('playlists:list', () => ({ ok: true, playlists: database.getPlaylists() }));
@@ -945,8 +1396,21 @@ function registerIpc() {
     safeHandle('player:track-changed', (info) => {
         const track = info && Number.isInteger(info.id) ? database.getTrack(info.id) : null;
         if (track) {
+            const isResume = Boolean(info && info.resume);
             database.touchPlayed(track.id);
             currentTrackInfo = track;
+            let eventId = null;
+            if (isResume && currentPlayEvent && currentPlayEvent.trackId === track.id
+                    && !currentPlayEvent.closed) {
+                eventId = currentPlayEvent.id;
+            } else {
+                if (currentPlayEvent && !currentPlayEvent.closed) {
+                    database.skipPlayEvent(currentPlayEvent.id, 0);
+                }
+                const created = database.addPlayEvent(track.id, { duration: track.duration });
+                currentPlayEvent = created ? { id: created, trackId: track.id, closed: false } : null;
+                eventId = created;
+            }
             const coverPath = track.cover ? path.join(coversDir, track.cover) : null;
             if (settings.getSettings().notifications && Notification.isSupported()) {
                 try {
@@ -968,8 +1432,35 @@ function registerIpc() {
                     : APP_NAME);
             }
             updateTrayMenu();
+            return { ok: true, eventId };
         }
-        return { ok: true };
+        return { ok: true, eventId: null };
+    });
+
+    safeHandle('player:complete-event', (eventId, position) => {
+        const id = Number(eventId);
+        if (!Number.isInteger(id) || id <= 0) {
+            return { ok: true, updated: false };
+        }
+        const pos = Number(position);
+        const updated = database.completePlayEvent(id, Number.isFinite(pos) ? pos : null);
+        if (currentPlayEvent && currentPlayEvent.id === id) {
+            currentPlayEvent.closed = true;
+        }
+        return { ok: true, updated };
+    });
+
+    safeHandle('player:skip-event', (eventId, position) => {
+        const id = Number(eventId);
+        if (!Number.isInteger(id) || id <= 0) {
+            return { ok: true, updated: false };
+        }
+        const pos = Number(position);
+        const updated = database.skipPlayEvent(id, Number.isFinite(pos) ? pos : null);
+        if (currentPlayEvent && currentPlayEvent.id === id) {
+            currentPlayEvent.closed = true;
+        }
+        return { ok: true, updated };
     });
 
     safeHandle('window:minimize', () => {
@@ -1084,6 +1575,7 @@ async function start() {
 }
 
 function cleanup() {
+    closeMiniWindow();
     globalShortcut.unregisterAll();
     for (const watcher of watchers.values()) {
         try {

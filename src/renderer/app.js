@@ -3,7 +3,6 @@
 (() => {
     const api = window.playerApi;
     const engine = new window.AudioEngine();
-    const audio = engine.element;
 
     const $ = (id) => document.getElementById(id);
 
@@ -127,8 +126,71 @@
     const trackMenuDialog = $('track-menu-dialog');
     const trackMenuTitle = $('track-menu-title');
     const trackMenuActions = $('track-menu-actions');
+    const trackInfoDialog = $('track-info-dialog');
+    const trackInfoBody = $('track-info-body');
+    const trackInfoClose = $('track-info-close');
+    const libraryProgress = $('library-progress');
+    const libraryProgressFill = $('library-progress-fill');
+    const miniBtn = $('mini-btn');
+    const smartNav = $('smart-nav');
+    const newSmartBtn = $('new-smart-btn');
+    const smartDialog = $('smart-dialog');
+    const smartForm = $('smart-form');
+    const smartLabelInput = $('smart-label');
+    const smartTypeSelect = $('smart-type');
+    const smartParamsEl = $('smart-params');
+    const smartError = $('smart-error');
+    const smartCancel = $('smart-cancel');
+    const trackEditDialog = $('track-edit-dialog');
+    const trackEditForm = $('track-edit-form');
+    const editTitle = $('edit-title');
+    const editArtist = $('edit-artist');
+    const editAlbum = $('edit-album');
+    const editGenre = $('edit-genre');
+    const editYear = $('edit-year');
+    const editTrackNo = $('edit-trackno');
+    const editLyrics = $('edit-lyrics');
+    const editCoverImg = $('edit-cover-img');
+    const editCoverFallback = $('edit-cover-fallback');
+    const editCoverChoose = $('edit-cover-choose');
+    const editCoverRemove = $('edit-cover-remove');
+    const editWriteFileRow = $('edit-write-file-row');
+    const editWriteFile = $('edit-write-file');
+    const editWriteFileHint = $('edit-write-file-hint');
+    const editError = $('edit-error');
+    const editCancel = $('edit-cancel');
+    const editSave = $('edit-save');
 
     const BUILT_IN_PRESETS = ['flat', 'rock', 'pop', 'jazz', 'classical', 'electronic', 'bass', 'vocal'];
+
+    const SMART_RULE_TYPES = ['top-month', 'forgotten', 'favorites-month', 'by-genre', 'by-year', 'long', 'short'];
+    const SMART_QUERY_TYPES = ['top-month', 'forgotten', 'favorites-month'];
+    const SMART_PARAM_FIELDS = {
+        'top-month': ['days', 'limit'],
+        'forgotten': ['days', 'limit'],
+        'favorites-month': ['days', 'limit'],
+        'by-genre': ['genre', 'limit'],
+        'by-year': ['year'],
+        'long': ['minSec'],
+        'short': ['maxSec']
+    };
+    const SMART_PARAM_DEFAULTS = {
+        days: 30,
+        limit: 100,
+        genre: '',
+        year: new Date().getFullYear(),
+        minSec: 300,
+        maxSec: 120
+    };
+    const SMART_PARAM_RANGES = {
+        days: [1, 3650],
+        limit: [1, 500],
+        year: [1000, 9999],
+        minSec: [1, 86400],
+        maxSec: [1, 86400]
+    };
+    const STATS_PERIODS = ['month', 'quarter', 'year', 'all'];
+    const STATS_PERIOD_DAYS = { month: 30, quarter: 90, year: 365, all: null };
 
     const state = {
         appVersion: '',
@@ -155,6 +217,20 @@
         lyrics: { synced: false, lines: [], activeIndex: -1 },
         sleepEndsAt: 0,
         sleepInterval: null,
+        sleepOriginalVolume: null,
+        sleepFadeStarted: false,
+        prefetchingId: null,
+        crossfading: false,
+        loadToken: 0,
+        suppressLoadError: false,
+        playEventId: null,
+        libraryProgressTimer: null,
+        smartTracks: null,
+        stats: { period: 'month', loading: false, data: null },
+        duplicates: { loading: false, groups: null },
+        duplicateKeep: {},
+        editingTrackId: null,
+        editingCover: undefined,
         trackMenuTrack: null,
         addToPlaylistTrack: null,
         pickerPlaylistId: null,
@@ -265,6 +341,18 @@
         return mb >= 100 ? Math.round(mb) : mb.toFixed(1);
     }
 
+    function updateRangeFill(input) {
+        if (!input) {
+            return;
+        }
+        const min = Number(input.min) || 0;
+        const max = Number(input.max);
+        const value = Number(input.value) || 0;
+        const span = Number.isFinite(max) && max > min ? max - min : 100;
+        const percent = Math.max(0, Math.min(100, ((value - min) / span) * 100));
+        input.style.setProperty('--range-progress', percent + '%');
+    }
+
     function coverUrl(name) {
         if (!name || !state.media.base) {
             return null;
@@ -308,14 +396,28 @@
             node.setAttribute('placeholder', t(node.dataset.i18nPlaceholder));
         });
         document.querySelectorAll('[data-i18n-title]').forEach((node) => {
-            node.setAttribute('title', t(node.dataset.i18nTitle));
-            node.setAttribute('aria-label', t(node.dataset.i18nTitle));
+            const label = t(node.dataset.i18nTitle);
+            node.setAttribute('title', label);
+            node.setAttribute('aria-label', label);
+            node.dataset.tooltip = label;
+        });
+        document.querySelectorAll('.topbar-actions .btn.icon-only').forEach((node) => {
+            const span = node.querySelector('span[data-i18n]');
+            const label = span && span.textContent.trim()
+                ? span.textContent.trim()
+                : node.dataset.tooltip;
+            if (label) {
+                node.dataset.tooltip = label;
+            }
         });
         dropText.textContent = state.settings.language === 'en'
             ? 'Drop files to add them to the library'
             : 'Отпустите файлы, чтобы добавить их в библиотеку';
         updateWindowControls();
         updatePinUi();
+        if (smartNav) {
+            renderSmartNav();
+        }
         if (!yandexAccountBusy) {
             updateYandexAccountUi(yandexAccountLoggedIn, false);
         }
@@ -507,6 +609,15 @@
         await Promise.all([refreshTracks(), refreshPlaylists()]);
         if (state.currentView.type === 'playlist') {
             await loadPlaylistTracks(state.currentView.id);
+        } else if (state.currentView.type === 'smart') {
+            const rule = getSmartRule(state.currentView.id);
+            if (rule && SMART_QUERY_TYPES.includes(rule.type)) {
+                await loadSmartTracks(rule);
+            }
+        } else if (state.currentView.type === 'stats') {
+            await loadStatsData();
+        } else if (state.currentView.type === 'duplicates') {
+            await loadDuplicates();
         }
         renderCurrentView();
         updateQueuePanel();
@@ -516,9 +627,13 @@
     async function loadPlaylistTracks(playlistId) {
         try {
             const result = await call(api.getPlaylistTracks(playlistId));
-            state.playlistTracks = result.tracks || [];
+            if (state.currentView.type === 'playlist' && state.currentView.id === playlistId) {
+                state.playlistTracks = result.tracks || [];
+            }
         } catch (error) {
-            state.playlistTracks = [];
+            if (state.currentView.type === 'playlist' && state.currentView.id === playlistId) {
+                state.playlistTracks = [];
+            }
         }
     }
 
@@ -526,12 +641,300 @@
         playlistNav.replaceChildren();
         for (const playlist of state.playlists) {
             const active = state.currentView.type === 'playlist' && state.currentView.id === playlist.id;
-            const item = h('button', {
+            playlistNav.appendChild(h('button', {
                 class: 'nav-item' + (active ? ' active' : ''),
                 title: playlist.name,
                 onclick: () => openView({ type: 'playlist', id: playlist.id })
-            }, icon('queue'), h('span', { text: playlist.name }));
-            playlistNav.appendChild(item);
+            }, icon('queue'), h('span', { text: playlist.name })));
+        }
+    }
+
+    // --- Умные плейлисты ---------------------------------------------------
+
+    function getSmartRules() {
+        return Array.isArray(state.settings.smartPlaylists) ? state.settings.smartPlaylists : [];
+    }
+
+    function getSmartRule(id) {
+        return getSmartRules().find((rule) => rule.id === id) || null;
+    }
+
+    function smartRuleLabel(rule) {
+        if (!rule) {
+            return '';
+        }
+        return rule.label && String(rule.label).trim()
+            ? String(rule.label).trim()
+            : t('smart.type.' + rule.type);
+    }
+
+    function smartRuleSummary(rule) {
+        const params = (rule && rule.params) || {};
+        const days = Number(params.days) || 30;
+        const limit = Number(params.limit) || 100;
+        switch (rule ? rule.type : '') {
+            case 'top-month': return t('smart.summary.top', { days, limit });
+            case 'forgotten': return t('smart.summary.forgotten', { days, limit });
+            case 'favorites-month': return t('smart.summary.favorites', { days, limit });
+            case 'by-genre': return String(params.genre || '');
+            case 'by-year': return String(params.year ?? '');
+            case 'long': return t('smart.summary.long', { sec: Number(params.minSec) || 300 });
+            case 'short': return t('smart.summary.short', { sec: Number(params.maxSec) || 120 });
+            default: return '';
+        }
+    }
+
+    function renderSmartNav() {
+        if (!smartNav) {
+            return;
+        }
+        smartNav.replaceChildren();
+        for (const rule of getSmartRules()) {
+            const active = state.currentView.type === 'smart' && state.currentView.id === rule.id;
+            const label = smartRuleLabel(rule);
+            const button = h('button', {
+                class: 'nav-item' + (active ? ' active' : ''),
+                title: label,
+                dataset: { smartId: rule.id },
+                onclick: () => openView({ type: 'smart', id: rule.id })
+            }, icon('sparkles'), h('span', { text: label }));
+            button.addEventListener('contextmenu', (event) => {
+                event.preventDefault();
+                openSmartRuleMenu(rule);
+            });
+            smartNav.appendChild(button);
+        }
+    }
+
+    async function saveSmartPlaylists(nextList) {
+        const result = await updateSettings({ smartPlaylists: nextList });
+        if (!result) {
+            return false;
+        }
+        renderSmartNav();
+        return true;
+    }
+
+    async function addSmartRule(rule) {
+        const next = getSmartRules().concat([rule]);
+        if (!await saveSmartPlaylists(next)) {
+            return;
+        }
+        showToast(t('smart.added'));
+        if (state.currentView.type === 'settings') {
+            renderSettingsView();
+        } else {
+            openView({ type: 'smart', id: rule.id });
+        }
+    }
+
+    async function removeSmartRule(id) {
+        const rule = getSmartRule(id);
+        if (!rule) {
+            return;
+        }
+        const confirmed = await confirmDialog(
+            t('smart.delete'),
+            t('smart.deleteConfirm', { name: smartRuleLabel(rule) }),
+            t('common.delete'));
+        if (!confirmed) {
+            return;
+        }
+        const next = getSmartRules().filter((item) => item.id !== id);
+        if (!await saveSmartPlaylists(next)) {
+            return;
+        }
+        showToast(t('smart.deleted'));
+        if (state.currentView.type === 'smart' && state.currentView.id === id) {
+            state.smartTracks = null;
+            openView({ type: 'tracks' });
+        } else if (state.currentView.type === 'settings') {
+            renderSettingsView();
+        } else {
+            renderCurrentView();
+        }
+    }
+
+    async function renameSmartRule(id) {
+        const rule = getSmartRule(id);
+        if (!rule) {
+            return;
+        }
+        const name = await inputDialog({
+            title: t('smart.renameTitle'),
+            value: rule.label || '',
+            placeholder: t('smart.labelPlaceholder')
+        });
+        if (!name) {
+            return;
+        }
+        const next = getSmartRules().map((item) => (
+            item.id === id ? Object.assign({}, item, { label: name.trim().slice(0, 80) }) : item
+        ));
+        if (!await saveSmartPlaylists(next)) {
+            return;
+        }
+        showToast(t('smart.renamed'));
+        if (state.currentView.type === 'settings') {
+            renderSettingsView();
+        } else {
+            renderCurrentView();
+        }
+    }
+
+    function openSmartRuleMenu(rule) {
+        trackMenuTitle.textContent = smartRuleLabel(rule);
+        trackMenuActions.replaceChildren();
+        const addAction = (iconName, label, onClick, danger = false) => {
+            trackMenuActions.append(h('button', {
+                class: 'menu-action' + (danger ? ' danger' : ''),
+                onclick: async () => {
+                    trackMenuDialog.close();
+                    await onClick();
+                }
+            }, icon(iconName), h('span', { text: label })));
+        };
+        addAction('edit', t('common.rename'), () => renameSmartRule(rule.id));
+        addAction('trash', t('smart.delete'), () => removeSmartRule(rule.id), true);
+        if (!trackMenuDialog.open) {
+            trackMenuDialog.showModal();
+        }
+    }
+
+    function renderSmartParams() {
+        if (!smartParamsEl || !smartTypeSelect) {
+            return;
+        }
+        smartParamsEl.replaceChildren();
+        const type = smartTypeSelect.value;
+        const fields = SMART_PARAM_FIELDS[type] || [];
+        for (const key of fields) {
+            const isText = key === 'genre';
+            const range = SMART_PARAM_RANGES[key] || null;
+            const input = h('input', {
+                class: 'text-input smart-param-input',
+                type: isText ? 'text' : 'number',
+                min: !isText && range ? String(range[0]) : null,
+                max: !isText && range ? String(range[1]) : null,
+                step: isText ? null : '1',
+                value: String(SMART_PARAM_DEFAULTS[key]),
+                placeholder: isText ? t('smart.genrePlaceholder') : null,
+                dataset: { paramKey: key }
+            });
+            smartParamsEl.append(h('label', { class: 'smart-param-row' },
+                h('span', { text: t('smart.param.' + key) }),
+                input
+            ));
+        }
+    }
+
+    function openSmartDialog() {
+        if (!smartDialog) {
+            return;
+        }
+        smartLabelInput.value = '';
+        smartTypeSelect.replaceChildren(...SMART_RULE_TYPES.map((type) => h('option', {
+            value: type,
+            text: t('smart.type.' + type)
+        })));
+        smartTypeSelect.value = SMART_RULE_TYPES[0];
+        renderSmartParams();
+        smartError.textContent = '';
+        if (!smartDialog.open) {
+            smartDialog.showModal();
+        }
+        smartLabelInput.focus();
+    }
+
+    function collectSmartRuleFromDialog() {
+        const type = smartTypeSelect.value;
+        if (!SMART_RULE_TYPES.includes(type)) {
+            return null;
+        }
+        const params = {};
+        for (const key of SMART_PARAM_FIELDS[type] || []) {
+            const input = smartParamsEl.querySelector('[data-param-key="' + key + '"]');
+            const raw = input ? input.value : '';
+            if (key === 'genre') {
+                const genre = String(raw || '').trim().slice(0, 100);
+                if (!genre) {
+                    smartError.textContent = t('smart.errGenre');
+                    if (input) {
+                        input.focus();
+                    }
+                    return null;
+                }
+                params.genre = genre;
+                continue;
+            }
+            const range = SMART_PARAM_RANGES[key];
+            const number = Number(raw);
+            if (!Number.isFinite(number)) {
+                smartError.textContent = t('smart.errNumber');
+                if (input) {
+                    input.focus();
+                }
+                return null;
+            }
+            params[key] = Math.max(range[0], Math.min(range[1], Math.round(number)));
+        }
+        const label = smartLabelInput.value.trim().slice(0, 80);
+        const id = 'sp-' + Date.now().toString(36) + '-'
+            + Math.floor(Math.random() * 1679616).toString(36);
+        return { id, type, label, params };
+    }
+
+    function buildSmartTracks(rule) {
+        const params = rule.params || {};
+        if (SMART_QUERY_TYPES.includes(rule.type)) {
+            const data = state.smartTracks;
+            if (!data || data.ruleId !== rule.id || !Array.isArray(data.tracks)) {
+                return [];
+            }
+            return data.tracks.map((track) => getTrackById(track.id) || track);
+        }
+        const limit = Math.max(0, Math.min(1000, Math.round(Number(params.limit) || 0)));
+        let list = [];
+        if (rule.type === 'by-genre') {
+            const genre = normalizeText(params.genre || '').trim();
+            if (!genre) {
+                return [];
+            }
+            list = state.tracks.filter((track) => normalizeText(track.genre || '').includes(genre));
+        } else if (rule.type === 'by-year') {
+            const year = Number(params.year);
+            list = state.tracks.filter((track) => track.year !== null && track.year !== undefined
+                && Number(track.year) === year);
+        } else if (rule.type === 'long') {
+            const minSec = Number(params.minSec) || 300;
+            list = state.tracks.filter((track) => (Number(track.duration) || 0) > minSec);
+        } else if (rule.type === 'short') {
+            const maxSec = Number(params.maxSec) || 120;
+            list = state.tracks.filter((track) => {
+                const duration = Number(track.duration) || 0;
+                return duration > 0 && duration < maxSec;
+            });
+        }
+        if (limit > 0) {
+            list = list.slice(0, limit);
+        }
+        return list;
+    }
+
+    async function loadSmartTracks(rule) {
+        if (!rule || !SMART_QUERY_TYPES.includes(rule.type)) {
+            return;
+        }
+        try {
+            const result = await call(api.getSmartTracks(rule.type, rule.params || {}));
+            if (state.currentView.type === 'smart' && state.currentView.id === rule.id) {
+                state.smartTracks = { ruleId: rule.id, tracks: result.tracks || [] };
+            }
+        } catch (error) {
+            if (state.currentView.type === 'smart' && state.currentView.id === rule.id) {
+                state.smartTracks = { ruleId: rule.id, tracks: [] };
+                showToast(t('status.error', { message: error.message }), true);
+            }
         }
     }
 
@@ -540,15 +943,21 @@
             const active = state.currentView.type === button.dataset.view;
             button.classList.toggle('active', active);
         });
-        for (const button of playlistNav.querySelectorAll('.nav-item')) {
+        const playlistButtons = [...playlistNav.querySelectorAll('.nav-item')];
+        for (const button of playlistButtons) {
             button.classList.remove('active');
         }
         if (state.currentView.type === 'playlist') {
             const index = state.playlists.findIndex((item) => item.id === state.currentView.id);
-            const buttons = playlistNav.querySelectorAll('.nav-item');
-            if (index >= 0 && buttons[index]) {
-                buttons[index].classList.add('active');
+            if (index >= 0 && playlistButtons[index]) {
+                playlistButtons[index].classList.add('active');
             }
+        }
+        if (smartNav) {
+            smartNav.querySelectorAll('.nav-item[data-smart-id]').forEach((button) => {
+                button.classList.toggle('active', state.currentView.type === 'smart'
+                    && button.dataset.smartId === state.currentView.id);
+            });
         }
     }
 
@@ -561,6 +970,20 @@
         updateNavActive();
         if (view.type === 'playlist') {
             loadPlaylistTracks(view.id).then(renderCurrentView);
+        } else if (view.type === 'smart') {
+            const rule = getSmartRule(view.id);
+            if (rule && SMART_QUERY_TYPES.includes(rule.type)) {
+                loadSmartTracks(rule).then(renderCurrentView);
+            } else {
+                state.smartTracks = null;
+                renderCurrentView();
+            }
+        } else if (view.type === 'stats') {
+            loadStatsData().then(renderCurrentView);
+            renderCurrentView();
+        } else if (view.type === 'duplicates') {
+            loadDuplicates().then(renderCurrentView);
+            renderCurrentView();
         } else {
             renderCurrentView();
         }
@@ -572,6 +995,9 @@
         const view = state.currentView;
         if (view.type === 'playlist') {
             tracks = state.playlistTracks.slice();
+        } else if (view.type === 'smart') {
+            const rule = getSmartRule(view.id);
+            tracks = rule ? buildSmartTracks(rule) : [];
         } else if (view.type === 'favorites') {
             tracks = state.tracks.filter((track) => track.favorite);
         } else if (view.type === 'recent-added') {
@@ -597,7 +1023,7 @@
                 || normalizeText(track.genre).includes(query)
             ));
         }
-        if (view.type !== 'playlist') {
+        if (view.type !== 'playlist' && view.type !== 'smart') {
             const sortBy = state.sortBy;
             tracks.sort((a, b) => {
                 if (sortBy === 'artist') {
@@ -635,6 +1061,14 @@
             renderCardView('artists');
             return;
         }
+        if (state.currentView.type === 'stats') {
+            renderStatsView();
+            return;
+        }
+        if (state.currentView.type === 'duplicates') {
+            renderDuplicatesView();
+            return;
+        }
         renderTracksView();
     }
 
@@ -645,14 +1079,470 @@
             case 'favorites': return t('favorites.title');
             case 'recent-added': return t('smart.recentAdded');
             case 'recent-played': return t('smart.recentPlayed');
+            case 'stats': return t('stats.title');
+            case 'duplicates': return t('duplicates.title');
             case 'album': return view.album;
             case 'artist': return view.artist;
+            case 'smart': {
+                const rule = getSmartRule(view.id);
+                return rule ? smartRuleLabel(rule) : t('nav.smart');
+            }
             case 'playlist': {
                 const playlist = state.playlists.find((item) => item.id === view.id);
                 return playlist ? playlist.name : t('playlists.title');
             }
             default: return t('app.name');
         }
+    }
+
+    // --- Статистика прослушиваний ------------------------------------------
+
+    function formatStatsTime(seconds) {
+        const total = Math.max(0, Math.round(Number(seconds) || 0));
+        const hours = Math.floor(total / 3600);
+        const minutes = Math.floor((total % 3600) / 60);
+        const secs = total % 60;
+        if (hours > 0) {
+            return t('stats.hours', { count: hours })
+                + (minutes > 0 ? ' ' + t('stats.minutes', { count: minutes }) : '');
+        }
+        if (minutes > 0) {
+            return t('stats.minutes', { count: minutes })
+                + (secs > 0 ? ' ' + t('stats.seconds', { count: secs }) : '');
+        }
+        return t('stats.seconds', { count: total });
+    }
+
+    function formatStatsDay(day) {
+        const value = String(day || '');
+        if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+            return value.slice(8, 10) + '.' + value.slice(5, 7) + '.' + value.slice(0, 4);
+        }
+        return value || '—';
+    }
+
+    function formatStatsRange(range) {
+        if (!range || !range.from) {
+            return t('stats.period.all');
+        }
+        const from = new Date(range.from);
+        const to = range.to ? new Date(range.to) : new Date();
+        const fmt = (date) => {
+            if (Number.isNaN(date.getTime())) {
+                return '—';
+            }
+            const dd = String(date.getDate()).padStart(2, '0');
+            const mm = String(date.getMonth() + 1).padStart(2, '0');
+            return dd + '.' + mm + '.' + date.getFullYear();
+        };
+        return fmt(from) + ' — ' + fmt(to);
+    }
+
+    async function loadStatsData() {
+        const period = STATS_PERIODS.includes(state.stats.period) ? state.stats.period : 'month';
+        state.stats.period = period;
+        const days = STATS_PERIOD_DAYS[period];
+        const to = new Date();
+        const from = days ? new Date(to.getTime() - days * 86400000) : null;
+        const range = {
+            from: from ? from.toISOString() : null,
+            to: to.toISOString()
+        };
+        state.stats.loading = true;
+        try {
+            const [listening, artists, genres, byDay, forgotten] = await Promise.all([
+                call(api.getListeningStats(range)),
+                call(api.getTopArtists(Object.assign({ limit: 10 }, range))),
+                call(api.getTopGenres(Object.assign({ limit: 10 }, range))),
+                call(api.getListeningByDay(range)),
+                call(api.getSmartTracks('forgotten', { days: 30, limit: 10 }))
+            ]);
+            if (state.currentView.type === 'stats' && state.stats.period === period) {
+                state.stats.data = {
+                    period,
+                    range,
+                    listening: listening.stats || {},
+                    artists: artists.artists || [],
+                    genres: genres.genres || [],
+                    byDay: byDay.days || [],
+                    forgotten: forgotten.tracks || []
+                };
+            }
+        } catch (error) {
+            if (state.currentView.type === 'stats' && state.stats.period === period) {
+                state.stats.data = null;
+                showToast(t('status.error', { message: error.message }), true);
+            }
+        } finally {
+            if (state.currentView.type === 'stats' && state.stats.period === period) {
+                state.stats.loading = false;
+            }
+        }
+    }
+
+    function renderStatsView() {
+        const period = STATS_PERIODS.includes(state.stats.period) ? state.stats.period : 'month';
+        const data = state.stats.data && state.stats.data.period === period ? state.stats.data : null;
+
+        const periodSelect = h('select', {
+            class: 'select-input stats-period',
+            'aria-label': t('stats.periodLabel'),
+            onchange: (event) => {
+                const next = STATS_PERIODS.includes(event.target.value) ? event.target.value : 'month';
+                state.stats.period = next;
+                const pending = loadStatsData();
+                renderCurrentView();
+                pending.then(renderCurrentView);
+            }
+        }, ...STATS_PERIODS.map((key) => h('option', {
+            value: key,
+            text: t('stats.period.' + key)
+        })));
+        periodSelect.value = period;
+
+        const header = h('div', { class: 'view-header' },
+            h('div', {},
+                h('h1', { class: 'view-title', text: t('stats.title') }),
+                h('div', {
+                    class: 'view-subtitle',
+                    text: data ? formatStatsRange(data.range) : t('stats.subtitle')
+                })
+            ),
+            h('div', { class: 'view-actions' }, periodSelect)
+        );
+        const nodes = [header];
+
+        if (!data) {
+            nodes.push(h('div', { class: 'empty-state' },
+                icon('visualizer'),
+                h('div', { text: state.stats.loading ? t('stats.loading') : t('stats.empty') })
+            ));
+            viewEl.replaceChildren(...nodes);
+            animateView();
+            return;
+        }
+
+        const listening = data.listening || {};
+        if (!(Number(listening.events) > 0)) {
+            nodes.push(h('div', { class: 'empty-state' },
+                icon('visualizer'),
+                h('div', { text: t('stats.empty') })
+            ));
+            viewEl.replaceChildren(...nodes);
+            animateView();
+            return;
+        }
+
+        const statTile = (label, value, wide = false) => h('div', {
+            class: 'stats-tile' + (wide ? ' stats-tile-wide' : '')
+        },
+            h('span', { class: 'stats-tile-label', text: label }),
+            h('span', { class: 'stats-tile-value', text: value })
+        );
+
+        const totalCard = h('div', { class: 'settings-card stats-card stats-card-wide' },
+            h('h3', { text: t('stats.total.title') }),
+            h('div', { class: 'stats-total-grid' },
+                statTile(t('stats.total.time'), formatStatsTime(listening.totalSec), true),
+                statTile(t('stats.total.events'), String(Number(listening.events) || 0)),
+                statTile(t('stats.total.unique'), String(Number(listening.uniqueTracks) || 0)),
+                statTile(t('stats.total.completed'), String(Number(listening.completed) || 0)),
+                statTile(t('stats.total.skipped'), String(Number(listening.skipped) || 0))
+            ),
+            h('div', { class: 'setting-hint', text: t('stats.totalHint') })
+        );
+
+        const rankCard = (title, items, labelOf) => {
+            const card = h('div', { class: 'settings-card stats-card' }, h('h3', { text: title }));
+            if (!items.length) {
+                card.append(h('div', { class: 'muted', text: t('stats.noData') }));
+                return card;
+            }
+            const maxPlays = Math.max(1, ...items.map((item) => Number(item.plays) || 0));
+            const list = h('div', { class: 'stats-rank-list' });
+            items.forEach((item, index) => {
+                const plays = Number(item.plays) || 0;
+                const completed = Number(item.completed) || 0;
+                const percent = Math.max(3, Math.min(100, Math.round((plays / maxPlays) * 100)));
+                list.append(h('div', {
+                    class: 'stats-rank-row',
+                    title: t('stats.dayTitle', {
+                        day: labelOf(item),
+                        plays,
+                        completed,
+                        time: formatStatsTime(item.timeSec)
+                    })
+                },
+                    h('span', { class: 'stats-rank-index', text: String(index + 1) }),
+                    h('div', { class: 'stats-rank-main' },
+                        h('span', { class: 'stats-rank-name', text: labelOf(item) }),
+                        h('div', { class: 'stats-rank-bar' },
+                            h('span', { style: { width: percent + '%' } })
+                        )
+                    ),
+                    h('span', {
+                        class: 'stats-rank-meta',
+                        text: t('stats.rowMeta', { completed, time: formatStatsTime(item.timeSec) })
+                    })
+                ));
+            });
+            card.append(list);
+            return card;
+        };
+
+        const artistsCard = rankCard(t('stats.topArtists'), data.artists || [], (item) => (
+            item.artist && String(item.artist).trim() ? item.artist : t('player.unknownArtist')
+        ));
+        const genresCard = rankCard(t('stats.topGenres'), data.genres || [], (item) => (
+            item.genre && String(item.genre).trim() ? item.genre : t('stats.noGenre')
+        ));
+
+        const dayCard = h('div', { class: 'settings-card stats-card' }, h('h3', { text: t('stats.byDay') }));
+        const days = (data.byDay || []).slice(-31);
+        if (!days.length) {
+            dayCard.append(h('div', { class: 'muted', text: t('stats.noData') }));
+        } else {
+            const maxPlays = Math.max(1, ...days.map((entry) => Number(entry.plays) || 0));
+            const dayList = h('div', { class: 'stats-day-list' });
+            days.forEach((entry) => {
+                const plays = Number(entry.plays) || 0;
+                const percent = Math.max(3, Math.min(100, Math.round((plays / maxPlays) * 100)));
+                dayList.append(h('div', {
+                    class: 'stats-day-row',
+                    title: t('stats.dayTitle', {
+                        day: entry.day,
+                        plays,
+                        completed: Number(entry.completed) || 0,
+                        time: formatStatsTime(entry.timeSec)
+                    })
+                },
+                    h('span', { class: 'stats-day-label', text: formatStatsDay(entry.day) }),
+                    h('div', { class: 'stats-day-track' },
+                        h('span', { class: 'stats-day-fill', style: { width: percent + '%' } })
+                    ),
+                    h('span', { class: 'stats-day-meta', text: String(plays) })
+                ));
+            });
+            dayCard.append(dayList);
+        }
+
+        const forgotten = data.forgotten || [];
+        const forgottenCard = h('div', { class: 'settings-card stats-card' },
+            h('h3', { text: t('stats.forgotten') }),
+            h('div', { class: 'setting-hint', text: t('stats.forgottenHint') })
+        );
+        if (!forgotten.length) {
+            forgottenCard.append(h('div', { class: 'muted', text: t('stats.forgottenEmpty') }));
+        } else {
+            const forgottenList = h('div', { class: 'stats-forgotten-list' });
+            forgotten.forEach((track, index) => {
+                forgottenList.append(h('div', { class: 'stats-forgotten-row' },
+                    h('div', { class: 'stats-forgotten-main' },
+                        h('span', { class: 'stats-forgotten-title', text: track.title || '—' }),
+                        h('span', {
+                            class: 'stats-forgotten-sub',
+                            text: trackArtistText(track) + ' · ' + formatTime(track.duration)
+                        })
+                    ),
+                    h('button', {
+                        class: 'btn small-btn',
+                        type: 'button',
+                        onclick: () => playFromList(forgotten, index)
+                    }, icon('play'), t('stats.play'))
+                ));
+            });
+            forgottenCard.append(forgottenList);
+        }
+
+        nodes.push(h('div', { class: 'stats-grid' },
+            totalCard,
+            artistsCard,
+            genresCard,
+            dayCard,
+            forgottenCard
+        ));
+        viewEl.replaceChildren(...nodes);
+        animateView();
+    }
+
+    // --- Поиск дубликатов ---------------------------------------------------
+
+    async function loadDuplicates() {
+        state.duplicates.loading = true;
+        try {
+            const result = await call(api.findDuplicates());
+            state.duplicates.groups = result.groups || [];
+        } catch (error) {
+            state.duplicates.groups = [];
+            showToast(t('status.error', { message: error.message }), true);
+        } finally {
+            state.duplicates.loading = false;
+        }
+    }
+
+    function defaultDuplicateKeep(group) {
+        const tracks = group.tracks || [];
+        const withCover = tracks.find((track) => track.source === 'local' && track.cover);
+        const local = tracks.find((track) => track.source === 'local');
+        const primary = withCover || local || tracks[0];
+        return primary ? primary.id : 0;
+    }
+
+    // После удаления трека из очереди поддерживаем queueIndex согласованным с currentTrackId.
+    function syncQueueIndexAfterRemoval(removedWasCurrent) {
+        if (removedWasCurrent) {
+            state.currentTrackId = null;
+            state.queueIndex = Math.min(state.queueIndex, state.queue.length - 1);
+            if (state.queueIndex < 0) {
+                state.queueIndex = -1;
+            }
+            return;
+        }
+        if (state.currentTrackId && state.queue.includes(state.currentTrackId)) {
+            state.queueIndex = state.queue.indexOf(state.currentTrackId);
+        } else if (state.queueIndex >= state.queue.length) {
+            state.queueIndex = state.queue.length - 1;
+        }
+    }
+
+    async function deleteDuplicateTrack(group, track) {
+        const confirmed = await confirmDialog(
+            t('duplicates.deleteTitle'),
+            t('duplicates.confirm', { title: track.title || '—' }),
+            t('common.delete'));
+        if (!confirmed) {
+            return;
+        }
+        try {
+            const removedWasCurrent = state.currentTrackId === track.id;
+            if (removedWasCurrent) {
+                stopPlayback();
+            }
+            const result = await call(api.removeTrack(track.id));
+            state.tracks = result.tracks || state.tracks;
+            state.queue = state.queue.filter((id) => id !== track.id);
+            syncQueueIndexAfterRemoval(removedWasCurrent);
+            if (state.duplicateKeep[group.key] === track.id) {
+                delete state.duplicateKeep[group.key];
+            }
+            await refreshAll();
+            showToast(t('duplicates.deleted'));
+        } catch (error) {
+            showToast(t('status.error', { message: error.message }), true);
+        }
+    }
+
+    function renderDuplicatesView() {
+        const data = state.duplicates;
+        const groups = Array.isArray(data.groups) ? data.groups : [];
+        const totalTracks = groups.reduce((sum, group) => sum + ((group.tracks && group.tracks.length) || 0), 0);
+        const header = h('div', { class: 'view-header' },
+            h('div', {},
+                h('h1', { class: 'view-title', text: t('duplicates.title') }),
+                h('div', {
+                    class: 'view-subtitle',
+                    text: data.groups
+                        ? t('duplicates.subtitle', { groups: groups.length, tracks: totalTracks })
+                        : t('duplicates.hint')
+                })
+            ),
+            h('div', { class: 'view-actions' },
+                h('button', {
+                    class: 'btn small-btn',
+                    type: 'button',
+                    onclick: () => loadDuplicates().then(renderCurrentView)
+                }, icon('refresh'), t('duplicates.refresh'))
+            )
+        );
+        const nodes = [header];
+        if (!data.groups) {
+            nodes.push(h('div', { class: 'empty-state' },
+                icon('duplicates'),
+                h('div', { text: data.loading ? t('duplicates.loading') : t('duplicates.empty') })
+            ));
+            viewEl.replaceChildren(...nodes);
+            animateView();
+            return;
+        }
+        if (groups.length === 0) {
+            nodes.push(h('div', { class: 'empty-state' },
+                icon('duplicates'),
+                h('div', { text: t('duplicates.empty') })
+            ));
+            viewEl.replaceChildren(...nodes);
+            animateView();
+            return;
+        }
+        groups.forEach((group, groupIndex) => {
+            const tracks = group.tracks || [];
+            const ids = new Set(tracks.map((track) => track.id));
+            const keepId = ids.has(state.duplicateKeep[group.key])
+                ? state.duplicateKeep[group.key]
+                : defaultDuplicateKeep(group);
+            const first = tracks[0];
+            const card = h('div', { class: 'settings-card duplicates-group' },
+                h('div', { class: 'duplicates-group-head' },
+                    h('h3', { text: t('duplicates.group', { index: groupIndex + 1, count: tracks.length }) }),
+                    h('span', {
+                        class: 'duplicates-group-key',
+                        text: first ? trackArtistText(first) + ' — ' + (first.title || '—') : ''
+                    })
+                )
+            );
+            const list = h('div', { class: 'duplicates-list' });
+            tracks.forEach((track, trackIndex) => {
+                const kept = track.id === keepId;
+                const isOnline = track.source === 'online';
+                const location = isOnline ? (track.url || '—') : (track.path || '—');
+                const cover = coverUrl(track.cover);
+                const coverNode = cover
+                    ? h('img', { class: 'duplicates-cover', src: cover, alt: '', loading: 'lazy' })
+                    : h('span', { class: 'duplicates-cover duplicates-cover-empty' }, icon('music'));
+                list.append(h('div', { class: 'duplicates-row' + (kept ? ' kept' : '') },
+                    coverNode,
+                    h('div', { class: 'duplicates-main' },
+                        h('div', { class: 'duplicates-title-line' },
+                            h('span', { class: 'duplicates-title', text: track.title || '—', title: track.title || '' }),
+                            h('span', {
+                                class: 'duplicates-badge source ' + (isOnline ? 'online' : 'local'),
+                                text: t(isOnline ? 'duplicates.source.online' : 'duplicates.source.local')
+                            }),
+                            kept ? h('span', { class: 'duplicates-badge kept', text: t('duplicates.keptBadge') }) : null
+                        ),
+                        h('span', {
+                            class: 'duplicates-sub',
+                            text: trackArtistText(track) + ' · ' + trackAlbumText(track) + ' · ' + formatTime(track.duration)
+                        }),
+                        h('span', { class: 'duplicates-path', text: location, title: location })
+                    ),
+                    h('div', { class: 'duplicates-actions' },
+                        h('button', {
+                            class: 'btn small-btn',
+                            type: 'button',
+                            onclick: () => playFromList(tracks, trackIndex)
+                        }, icon('play'), t('duplicates.play')),
+                        h('button', {
+                            class: 'btn small-btn' + (kept ? ' active' : ''),
+                            type: 'button',
+                            disabled: kept,
+                            onclick: () => {
+                                state.duplicateKeep[group.key] = track.id;
+                                renderCurrentView();
+                            }
+                        }, icon('check'), kept ? t('duplicates.kept') : t('duplicates.keep')),
+                        h('button', {
+                            class: 'btn small-btn danger',
+                            type: 'button',
+                            onclick: () => deleteDuplicateTrack(group, track)
+                        }, icon('trash'), t('common.delete'))
+                    )
+                ));
+            });
+            card.append(list);
+            nodes.push(card);
+        });
+        viewEl.replaceChildren(...nodes);
+        animateView();
     }
 
     function renderTracksView() {
@@ -708,7 +1598,9 @@
 
         const emptyMessage = view.type === 'favorites'
             ? t('favorites.empty')
-            : (view.type === 'recent-added' || view.type === 'recent-played' ? t('smart.empty') : t('tracks.empty'));
+            : (view.type === 'recent-added' || view.type === 'recent-played' || view.type === 'smart'
+                ? t('smart.empty')
+                : t('tracks.empty'));
         const nodes = [header];
         if (tracks.length === 0) {
             nodes.push(h('div', { class: 'empty-state' },
@@ -1001,10 +1893,48 @@
                 h('button', {
                     class: 'btn small-btn',
                     onclick: () => rescanLibrary()
-                }, icon('import'), t('settings.rescan'))
+                }, icon('import'), t('settings.rescan')),
+                h('button', {
+                    class: 'btn small-btn',
+                    onclick: () => openView({ type: 'duplicates' })
+                }, icon('duplicates'), t('duplicates.find'))
             )
         );
         nodes.push(library);
+
+        const smartList = h('div', { class: 'folder-list smart-rule-list' });
+        const smartRules = Array.isArray(settings.smartPlaylists) ? settings.smartPlaylists : [];
+        if (smartRules.length === 0) {
+            smartList.append(h('div', { class: 'muted', text: t('smart.noRules') }));
+        } else {
+            for (const rule of smartRules) {
+                smartList.append(h('div', { class: 'folder-row smart-rule-row' },
+                    icon('sparkles'),
+                    h('span', { text: smartRuleLabel(rule), title: smartRuleLabel(rule) }),
+                    h('span', { class: 'smart-rule-meta', text: smartRuleSummary(rule) }),
+                    h('button', {
+                        class: 'btn small-btn',
+                        onclick: () => renameSmartRule(rule.id)
+                    }, icon('edit'), t('common.rename')),
+                    h('button', {
+                        class: 'btn small-btn danger',
+                        onclick: () => removeSmartRule(rule.id)
+                    }, icon('trash'), t('common.remove'))
+                ));
+            }
+        }
+        const smartCard = h('div', { class: 'settings-card' },
+            h('h3', { text: t('nav.smart') }),
+            smartList,
+            h('div', { class: 'setting-hint', text: t('smart.settingsHint') }),
+            h('div', { class: 'settings-buttons' },
+                h('button', {
+                    class: 'btn small-btn',
+                    onclick: () => openSmartDialog()
+                }, icon('plus'), t('smart.addRule'))
+            )
+        );
+        nodes.push(smartCard);
 
         const cacheLimitInput = h('input', {
             class: 'text-input',
@@ -1058,6 +1988,67 @@
 
         const audioCard = h('div', { class: 'settings-card' },
             h('h3', { text: t('settings.audio') }),
+            h('div', { class: 'setting-row' },
+                h('span', { class: 'field-label', text: t('settings.crossfade') }),
+                (() => {
+                    const clampValue = (raw) => {
+                        const parsed = Number(raw);
+                        if (!Number.isFinite(parsed)) {
+                            return 0;
+                        }
+                        return Math.max(0, Math.min(300, Math.round(parsed)));
+                    };
+                    const initialValue = clampValue(settings.crossfadeMs ?? 0);
+                    const slider = h('input', {
+                        class: 'range crossfade-range',
+                        type: 'range',
+                        min: '0',
+                        max: '300',
+                        step: '5',
+                        value: String(initialValue),
+                        oninput: (event) => {
+                            const next = clampValue(event.target.value);
+                            numberInput.value = String(next);
+                        },
+                        onchange: (event) => {
+                            const next = clampValue(event.target.value);
+                            slider.value = String(next);
+                            numberInput.value = String(next);
+                            updateSettings({ crossfadeMs: next }).then(() => engine.setFadeMs(next));
+                        }
+                    });
+                    const numberInput = h('input', {
+                        class: 'text-input crossfade-input',
+                        type: 'number',
+                        min: '0',
+                        max: '300',
+                        step: '1',
+                        value: String(initialValue),
+                        oninput: (event) => {
+                            if (event.target.value === '') {
+                                return;
+                            }
+                            const parsed = Number(event.target.value);
+                            if (!Number.isFinite(parsed)) {
+                                return;
+                            }
+                            slider.value = String(clampValue(parsed));
+                        },
+                        onchange: (event) => {
+                            const next = clampValue(event.target.value);
+                            slider.value = String(next);
+                            numberInput.value = String(next);
+                            updateSettings({ crossfadeMs: next }).then(() => engine.setFadeMs(next));
+                        }
+                    });
+                    return h('div', { class: 'slider-wrap' },
+                        slider,
+                        numberInput,
+                        h('span', { class: 'setting-value', text: t('settings.ms') })
+                    );
+                })()
+            ),
+            h('div', { class: 'setting-hint', text: t('settings.crossfadeHint') }),
             checkboxSetting(t('settings.normalize'), Boolean(settings.normalizeVolume), (checked) => {
                 updateSettings({ normalizeVolume: checked }).then(() => applyNormalization());
             }),
@@ -1083,7 +2074,20 @@
             }),
             checkboxSetting(t('settings.mediaKeys'), Boolean(settings.globalMediaKeys), (checked) => {
                 updateSettings({ globalMediaKeys: checked });
-            })
+            }),
+            checkboxSetting(t('settings.miniPlayer'), Boolean(settings.miniPlayerEnabled), (checked) => {
+                updateSettings({ miniPlayerEnabled: checked });
+            }),
+            checkboxSetting(t('settings.miniPlayerOnMinimize'), Boolean(settings.miniPlayerOnMinimize), (checked) => {
+                updateSettings({ miniPlayerOnMinimize: checked });
+            }),
+            checkboxSetting(t('settings.miniPlayerCloseWithMain'), settings.miniPlayerCloseWithMain !== false, (checked) => {
+                updateSettings({ miniPlayerCloseWithMain: checked });
+            }),
+            checkboxSetting(t('settings.miniPlayerSkipTaskbar'), settings.miniPlayerSkipTaskbar !== false, (checked) => {
+                updateSettings({ miniPlayerSkipTaskbar: checked });
+            }),
+            h('div', { class: 'setting-hint', text: t('settings.miniPlayerHint') })
         );
         nodes.push(systemCard);
 
@@ -1120,12 +2124,105 @@
             if (result.cache) {
                 state.online.cache = result.cache;
             }
+            if (patch && Object.prototype.hasOwnProperty.call(patch, 'crossfadeMs')) {
+                engine.setFadeMs(Number(state.settings.crossfadeMs) || 0);
+            }
             applyWindowAppearance();
             applySidebarMode();
+            applyMiniUi();
+            pushMiniState(true);
             return result;
         } catch (error) {
             showToast(t('status.error', { message: error.message }), true);
             return null;
+        }
+    }
+
+    function applyMiniUi() {
+        if (!miniBtn) {
+            return;
+        }
+        miniBtn.hidden = !state.settings.miniPlayerEnabled;
+    }
+
+    function miniStateSnapshot() {
+        const track = getTrackById(state.currentTrackId);
+        const element = engine.element;
+        const hasElement = Boolean(element);
+        const duration = hasElement && Number.isFinite(element.duration) && element.duration > 0
+            ? element.duration
+            : (track ? Number(track.duration) || 0 : 0);
+        const position = hasElement && Number.isFinite(element.currentTime) ? element.currentTime : 0;
+        return {
+            theme: THEMES.includes(state.settings.theme) ? state.settings.theme : 'dark',
+            language: state.settings.language === 'en' ? 'en' : 'ru',
+            hasTrack: Boolean(track),
+            title: track ? track.title || '—' : '',
+            artist: track ? trackArtistText(track) : '',
+            coverUrl: track ? (coverUrl(track.cover) || '') : '',
+            playing: Boolean(state.playing),
+            position,
+            duration,
+            volume: Number(state.playback.volume ?? 0.8),
+            muted: Boolean(state.playback.muted)
+        };
+    }
+
+    let miniStateTimer = null;
+    let lastMiniStateSentAt = 0;
+
+    function pushMiniState(immediate = false) {
+        if (!api || typeof api.updateMiniState !== 'function') {
+            return;
+        }
+        const send = () => {
+            miniStateTimer = null;
+            lastMiniStateSentAt = Date.now();
+            Promise.resolve(api.updateMiniState(miniStateSnapshot())).catch(() => {});
+        };
+        if (immediate) {
+            if (miniStateTimer) {
+                clearTimeout(miniStateTimer);
+                miniStateTimer = null;
+            }
+            send();
+            return;
+        }
+        if (miniStateTimer) {
+            return;
+        }
+        const elapsed = Date.now() - lastMiniStateSentAt;
+        miniStateTimer = setTimeout(send, Math.max(0, 350 - elapsed));
+    }
+
+    function handlePlayerCommand(command) {
+        if (!command || typeof command !== 'object') {
+            return;
+        }
+        if (command.action === 'seek') {
+            const seconds = Number(command.seconds);
+            const duration = engine.element && Number.isFinite(engine.element.duration) ? engine.element.duration : 0;
+            if (Number.isFinite(seconds)) {
+                engine.seek(duration > 0 ? Math.max(0, Math.min(duration, seconds)) : Math.max(0, seconds));
+                savePlaybackNow();
+                updatePlayerUI();
+                pushMiniState(true);
+            }
+        } else if (command.action === 'volume') {
+            const value = Math.max(0, Math.min(1, Number(command.value) || 0));
+            state.playback.volume = value;
+            if (value > 0) {
+                state.playback.muted = false;
+            }
+            engine.setVolume(value);
+            engine.setMuted(Boolean(state.playback.muted));
+            updatePlayerUI();
+            scheduleSavePlayback();
+        } else if (command.action === 'toggle-mute') {
+            state.playback.muted = !state.playback.muted;
+            engine.setMuted(Boolean(state.playback.muted));
+            updatePlayerUI();
+            savePlaybackNow();
         }
     }
 
@@ -1268,28 +2365,37 @@
         updatePlayerTrackInfo(current);
         document.body.classList.toggle('is-playing', Boolean(state.playing && state.currentTrackId));
         playBtn.querySelector('use').setAttribute('href', state.playing ? '#i-pause' : '#i-play');
-        playBtn.setAttribute('title', state.playing ? t('player.pause') : t('player.play'));
-        playBtn.setAttribute('aria-label', state.playing ? t('player.pause') : t('player.play'));
+        const playLabel = state.playing ? t('player.pause') : t('player.play');
+        playBtn.setAttribute('title', playLabel);
+        playBtn.setAttribute('aria-label', playLabel);
+        playBtn.dataset.tooltip = playLabel;
         shuffleBtn.classList.toggle('active', state.shuffle);
         repeatBtn.classList.toggle('active', state.repeat !== 'off');
         repeatBtn.querySelector('use').setAttribute(
             'href', state.repeat === 'one' ? '#i-repeat-one' : '#i-repeat');
-        repeatBtn.setAttribute('title', state.repeat === 'one'
+        const repeatLabel = state.repeat === 'one'
             ? t('player.repeatOne')
-            : (state.repeat === 'all' ? t('player.repeatAll') : t('player.repeatOff')));
+            : (state.repeat === 'all' ? t('player.repeatAll') : t('player.repeatOff'));
+        repeatBtn.setAttribute('title', repeatLabel);
+        repeatBtn.setAttribute('aria-label', repeatLabel);
+        repeatBtn.dataset.tooltip = repeatLabel;
         muteBtn.querySelector('use').setAttribute('href', state.playback.muted ? '#i-volume-x' : '#i-volume');
         volumeBar.value = String(Math.round((state.playback.volume ?? 0.8) * 100));
         lyricsBtn.classList.toggle('active', state.activeSidePanel === 'lyrics');
         queueBtn.classList.toggle('active', state.activeSidePanel === 'queue');
         visualizerBtn.classList.toggle('active', Boolean(state.settings.visualization));
-        const duration = Number.isFinite(audio.duration) ? audio.duration : (current ? current.duration : 0);
+        eqBtn.classList.toggle('active', Boolean(state.settings.eqEnabled));
+        const duration = Number.isFinite(engine.element.duration) ? engine.element.duration : (current ? current.duration : 0);
         durationTimeEl.textContent = formatTime(duration);
         if (!state.seeking) {
-            currentTimeEl.textContent = formatTime(Number.isFinite(audio.currentTime) ? audio.currentTime : 0);
+            currentTimeEl.textContent = formatTime(Number.isFinite(engine.element.currentTime) ? engine.element.currentTime : 0);
             if (duration > 0) {
-                seekBar.value = String(Math.round((audio.currentTime / duration) * 1000));
+                seekBar.value = String(Math.round((engine.element.currentTime / duration) * 1000));
             }
         }
+        updateRangeFill(seekBar);
+        updateRangeFill(volumeBar);
+        pushMiniState();
     }
 
     function updatePlayingRowHighlight() {
@@ -1386,7 +2492,7 @@
         if (!state.lyrics.synced || state.activeSidePanel !== 'lyrics' || !lyricsPanel || lyricsPanel.hidden) {
             return;
         }
-        const time = audio.currentTime || 0;
+        const time = engine.element.currentTime || 0;
         let active = -1;
         for (let index = 0; index < state.lyrics.lines.length; index++) {
             if (state.lyrics.lines[index].time <= time + 0.15) {
@@ -1427,33 +2533,108 @@
         loadAndPlay(list[index]);
     }
 
+    // --- История прослушиваний ---------------------------------------------
+
+    function finishCurrentPlayEvent(reason) {
+        const eventId = state.playEventId;
+        if (!eventId) {
+            return;
+        }
+        state.playEventId = null;
+        const element = engine.element;
+        const track = getTrackById(state.currentTrackId);
+        const duration = element && Number.isFinite(element.duration) && element.duration > 0
+            ? element.duration
+            : (track ? Number(track.duration) || 0 : 0);
+        let position = element && Number.isFinite(element.currentTime) ? element.currentTime : 0;
+        if (reason === 'ended') {
+            position = duration > 0 ? Math.max(position, duration) : position;
+        }
+        const completed = reason === 'ended' || (duration > 0 && position / duration >= 0.8);
+        try {
+            const request = completed
+                ? api.completePlayEvent(eventId, position)
+                : api.skipPlayEvent(eventId, position);
+            Promise.resolve(request).catch(() => {});
+        } catch (error) {
+            // ignore
+        }
+    }
+
+    async function notifyTrackChanged(trackId, options = {}) {
+        const resume = Boolean(options && options.resume);
+        try {
+            const result = await api.trackChanged({ id: trackId, resume });
+            if (result && result.eventId) {
+                state.playEventId = result.eventId;
+            } else if (!resume) {
+                state.playEventId = null;
+            }
+        } catch (error) {
+            if (!resume) {
+                state.playEventId = null;
+            }
+        }
+    }
+
     async function loadAndPlay(trackOrId, options = {}) {
         const initial = typeof trackOrId === 'number' ? getTrackById(trackOrId) : trackOrId;
         if (!initial) {
+            state.crossfading = false;
             showToast(t('player.unavailable'), true);
             return;
         }
-        let track = initial;
+        const token = ++state.loadToken;
+        state.suppressLoadError = false;
+        let track = getTrackById(initial.id) || initial;
         if (track.source === 'online' && (!track.path || !track.path.trim())) {
             if (state.settings.offlineMode) {
+                if (token === state.loadToken) {
+                    state.crossfading = false;
+                }
                 showToast(t('status.error', { message: t('settings.offlineMode') }), true);
                 return;
             }
             showToast(t('status.onlineDownload', { title: track.title }));
             try {
                 const result = await call(api.ensureCached(track.id));
+                if (token !== state.loadToken) {
+                    return;
+                }
                 state.tracks = result.tracks || state.tracks;
                 state.online.cache = result.cache || state.online.cache;
                 track = result.track || getTrackById(track.id);
                 await refreshAll();
+                if (token !== state.loadToken) {
+                    return;
+                }
             } catch (error) {
-                showToast(t('status.error', { message: error.message }), true);
+                if (token === state.loadToken) {
+                    state.crossfading = false;
+                    showToast(t('status.error', { message: error.message }), true);
+                }
                 return;
             }
         }
         if (!track) {
+            if (token === state.loadToken) {
+                state.crossfading = false;
+            }
             return;
         }
+        finishCurrentPlayEvent('manual');
+        const previousTrackId = state.currentTrackId;
+        const previousElement = engine.element;
+        const previousPlaying = Boolean(previousElement && !previousElement.paused);
+        const fadeMs = Math.max(0, Math.min(300, Number(state.settings.crossfadeMs) || 0));
+        engine.setFadeMs(fadeMs);
+        const shouldCrossfade = Boolean(
+            options.autoplay !== false
+            && previousTrackId && previousTrackId !== track.id
+            && previousPlaying && fadeMs > 0
+            && !(options.startAt && options.startAt > 0)
+            && engine.canCrossfade()
+        );
         state.currentTrackId = track.id;
         state.settings.showLyrics = Boolean(state.settings.showLyrics);
         updatePlayerTrackInfo(track);
@@ -1461,27 +2642,75 @@
         updateQueuePanel();
         updatePlayingRowHighlight();
         state.pendingSeek = options.startAt && options.startAt > 0 ? options.startAt : null;
-        engine.setSource(mediaUrl(track.id));
         const current = getTrackById(track.id);
         engine.setNormalization(Boolean(state.settings.normalizeVolume), current ? current.replaygain : null);
+        const url = mediaUrl(track.id);
+        if (shouldCrossfade) {
+            state.crossfading = true;
+            updatePlayerUI();
+            try {
+                await engine.startCrossfade(url, fadeMs);
+                if (token !== state.loadToken) {
+                    return;
+                }
+                state.playing = true;
+                state.pendingSeek = null;
+            } catch (error) {
+                try {
+                    engine.pause();
+                } catch (ignored) {
+                    // ignore
+                }
+                if (token !== state.loadToken) {
+                    return;
+                }
+                state.playing = false;
+                showToast(t('player.unavailable'), true);
+            }
+            state.crossfading = false;
+            updatePlayerUI();
+            if (state.playing) {
+                await notifyTrackChanged(track.id);
+                savePlaybackNow();
+                prefetchNextTrack();
+            }
+            return;
+        }
+        if (previousTrackId && previousTrackId !== track.id && previousPlaying && fadeMs > 0) {
+            await engine.fadeOut(fadeMs);
+            if (token !== state.loadToken) {
+                return;
+            }
+        }
+        engine.setSource(url);
         updatePlayerUI();
         if (options.autoplay !== false) {
             try {
                 await engine.play();
-                state.playing = true;
             } catch (error) {
-                state.playing = false;
-                showToast(t('player.unavailable'), true);
+                if (token === state.loadToken) {
+                    state.playing = false;
+                    showToast(t('player.unavailable'), true);
+                }
+                return;
             }
+            if (token !== state.loadToken) {
+                return;
+            }
+            state.playing = true;
             updatePlayerUI();
-            await api.trackChanged({ id: track.id }).catch(() => {});
+            await notifyTrackChanged(track.id);
             savePlaybackNow();
+            prefetchNextTrack();
+        }
+        if (token === state.loadToken) {
+            state.crossfading = false;
         }
     }
 
     async function togglePlayPause() {
         if (!state.currentTrackId) {
-            if (state.queue.length > 0 && state.queueIndex >= 0) {
+            if (state.queue.length > 0 && state.queueIndex >= 0 && state.queue[state.queueIndex] !== undefined) {
                 await loadAndPlay(state.queue[state.queueIndex]);
             } else if (state.displayTracks.length > 0) {
                 playFromList(state.displayTracks, 0);
@@ -1492,19 +2721,70 @@
             }
             return;
         }
-        if (audio.paused) {
+        if (engine.element.paused) {
+            const track = getTrackById(state.currentTrackId);
+            const needsReload = Boolean(track && (
+                (track.source === 'online' && (!track.path || !track.path.trim()))
+                || !engine.element.getAttribute('src')
+            ));
+            if (needsReload) {
+                const startAt = state.pendingSeek && state.pendingSeek > 0 ? state.pendingSeek : 0;
+                state.pendingSeek = null;
+                await loadAndPlay(track, { startAt });
+                return;
+            }
             try {
                 await engine.play();
                 state.playing = true;
-                api.trackChanged({ id: state.currentTrackId }).catch(() => {});
+                notifyTrackChanged(state.currentTrackId, { resume: true });
             } catch (error) {
                 showToast(t('player.unavailable'), true);
             }
         } else {
-            engine.pause();
-            state.playing = false;
+            await engine.pauseWithFade(engine.getFadeMs());
+            // Если за время fadeOut трек уже сменили — не сбрасываем состояние нового воспроизведения.
+            state.playing = !engine.element.paused;
         }
         updatePlayerUI();
+    }
+
+    function prefetchNextTrack() {
+        if (state.settings.offlineMode) {
+            return;
+        }
+        if (state.prefetchingId !== null) {
+            return;
+        }
+        if (state.queue.length === 0 || state.repeat === 'one') {
+            return;
+        }
+        const index = nextIndex(1, true);
+        if (index < 0 || index >= state.queue.length) {
+            return;
+        }
+        const nextId = state.queue[index];
+        if (nextId === state.currentTrackId) {
+            return;
+        }
+        const nextTrack = getTrackById(nextId);
+        if (!nextTrack || nextTrack.source !== 'online') {
+            return;
+        }
+        if (nextTrack.path && nextTrack.path.trim()) {
+            return;
+        }
+        state.prefetchingId = nextId;
+        api.ensureCached(nextId).then((result) => {
+            if (!result || result.ok === false) {
+                return;
+            }
+            state.tracks = result.tracks || state.tracks;
+            state.online.cache = result.cache || state.online.cache;
+        }).catch(() => {}).finally(() => {
+            if (state.prefetchingId === nextId) {
+                state.prefetchingId = null;
+            }
+        });
     }
 
     function nextIndex(direction, auto) {
@@ -1554,11 +2834,13 @@
 
     async function playQueueIndex(index) {
         if (index < 0 || index >= state.queue.length) {
+            state.crossfading = false;
             return;
         }
         state.queueIndex = index;
         const track = getTrackById(state.queue[index]);
         if (!track) {
+            state.crossfading = false;
             return;
         }
         await loadAndPlay(track);
@@ -1572,12 +2854,14 @@
             return;
         }
         if (auto && state.repeat === 'one' && state.currentTrackId) {
-            audio.currentTime = 0;
+            finishCurrentPlayEvent('ended');
+            engine.element.currentTime = 0;
             try {
                 await engine.play();
             } catch (error) {
                 // ignore
             }
+            await notifyTrackChanged(state.currentTrackId);
             return;
         }
         const index = nextIndex(1, auto);
@@ -1593,7 +2877,7 @@
     }
 
     async function previousTrack() {
-        if (audio.currentTime > 3) {
+        if (engine.element.currentTime > 3) {
             engine.seek(0);
             updatePlayerUI();
             return;
@@ -1631,7 +2915,7 @@
     function collectPlayback() {
         return {
             lastTrackId: state.currentTrackId,
-            position: Number.isFinite(audio.currentTime) ? audio.currentTime : 0,
+            position: Number.isFinite(engine.element.currentTime) ? engine.element.currentTime : 0,
             volume: state.playback.volume,
             muted: state.playback.muted,
             queue: state.queue,
@@ -1828,7 +3112,12 @@
             const result = await call(api.toggleFavorite(trackId));
             state.tracks = result.tracks || state.tracks;
             showToast(result.favorite ? t('context.favoriteAdded') : t('context.favoriteRemoved'));
-            renderCurrentView();
+            const smartRule = state.currentView.type === 'smart' ? getSmartRule(state.currentView.id) : null;
+            if (smartRule && SMART_QUERY_TYPES.includes(smartRule.type)) {
+                loadSmartTracks(smartRule).then(renderCurrentView);
+            } else {
+                renderCurrentView();
+            }
             updatePlayerUI();
         } catch (error) {
             showToast(t('status.error', { message: error.message }), true);
@@ -1877,6 +3166,288 @@
         addToPlaylistDialog.showModal();
     }
 
+    function enqueueAfterCurrent(trackId) {
+        if (trackId === state.currentTrackId) {
+            updateQueuePanel();
+            return;
+        }
+        const nextQueue = state.queue.filter((id) => id !== trackId);
+        const currentPos = state.currentTrackId ? nextQueue.indexOf(state.currentTrackId) : -1;
+        const insertAt = currentPos >= 0 ? currentPos + 1 : nextQueue.length;
+        nextQueue.splice(insertAt, 0, trackId);
+        state.queue = nextQueue;
+        if (state.currentTrackId && state.queue.includes(state.currentTrackId)) {
+            state.queueIndex = state.queue.indexOf(state.currentTrackId);
+        } else if (state.queueIndex >= state.queue.length) {
+            state.queueIndex = state.queue.length - 1;
+        }
+        if (state.shuffle) {
+            const order = state.shuffleOrder.filter((id) => id !== trackId && state.queue.includes(id));
+            for (const id of state.queue) {
+                if (id !== trackId && !order.includes(id)) {
+                    order.push(id);
+                }
+            }
+            const currentPos = order.indexOf(state.currentTrackId);
+            order.splice(currentPos >= 0 ? currentPos + 1 : order.length, 0, trackId);
+            state.shuffleOrder = order;
+        }
+        updateQueuePanel();
+        savePlaybackNow();
+    }
+
+    function enqueueAtEnd(trackId) {
+        if (trackId === state.currentTrackId) {
+            updateQueuePanel();
+            return;
+        }
+        const existing = state.queue.indexOf(trackId);
+        if (existing >= 0) {
+            state.queue.splice(existing, 1);
+        }
+        state.queue.push(trackId);
+        if (state.currentTrackId && state.queue.includes(state.currentTrackId)) {
+            state.queueIndex = state.queue.indexOf(state.currentTrackId);
+        } else if (state.queueIndex >= state.queue.length) {
+            state.queueIndex = state.queue.length - 1;
+        }
+        if (state.shuffle) {
+            const order = state.shuffleOrder.filter((id) => id !== trackId && state.queue.includes(id));
+            for (const id of state.queue) {
+                if (id !== trackId && !order.includes(id)) {
+                    order.push(id);
+                }
+            }
+            order.push(trackId);
+            state.shuffleOrder = order;
+        }
+        updateQueuePanel();
+        savePlaybackNow();
+    }
+
+    function formatTrackTimestamp(value) {
+        if (!value) {
+            return '—';
+        }
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) {
+            return String(value);
+        }
+        return date.toLocaleString(state.settings.language === 'en' ? 'en-GB' : 'ru-RU');
+    }
+
+    function renderTrackInfo(track) {
+        if (!trackInfoBody) {
+            return;
+        }
+        trackInfoBody.replaceChildren();
+        const rows = [
+            [t('context.infoTitle'), track.title || '—'],
+            [t('context.infoArtist'), trackArtistText(track)],
+            [t('context.infoAlbum'), trackAlbumText(track)],
+            [t('context.infoGenre'), track.genre || '—'],
+            [t('context.infoYear'), track.year ?? '—'],
+            [t('context.infoDuration'), formatTime(track.duration)],
+            [t('context.infoSource'), t(track.source === 'online' ? 'context.sourceOnline' : 'context.sourceLocal')]
+        ];
+        if (track.source === 'online') {
+            rows.push([t('context.infoUrl'), track.url || '—']);
+        } else {
+            rows.push([t('context.infoPath'), track.path || '—']);
+        }
+        rows.push([t('context.infoSize'), track.fileSize ? formatSize(track.fileSize) + ' ' + t('context.mb') : '—']);
+        rows.push([t('context.infoAdded'), formatTrackTimestamp(track.addedAt)]);
+        rows.push([t('context.infoLastPlayed'), formatTrackTimestamp(track.lastPlayed)]);
+        rows.push([t('context.infoFavorite'), t(track.favorite ? 'context.yes' : 'context.no')]);
+        rows.push([t('context.infoPinned'), t(track.pinned ? 'context.yes' : 'context.no')]);
+        for (const [label, value] of rows) {
+            trackInfoBody.append(h('div', { class: 'track-info-row' },
+                h('span', { class: 'track-info-label', text: label }),
+                h('span', { class: 'track-info-value', text: String(value) })
+            ));
+        }
+    }
+
+    function openTrackInfoDialog(track) {
+        if (!trackInfoDialog) {
+            return;
+        }
+        renderTrackInfo(track);
+        if (!trackInfoDialog.open) {
+            trackInfoDialog.showModal();
+        }
+    }
+
+    // --- Редактор метаданных -----------------------------------------------
+
+    function renderEditCoverPreview(coverName) {
+        if (!editCoverImg || !editCoverFallback) {
+            return;
+        }
+        const url = coverUrl(coverName);
+        if (!url) {
+            editCoverImg.onload = null;
+            editCoverImg.onerror = null;
+            editCoverImg.hidden = true;
+            editCoverImg.removeAttribute('src');
+            editCoverFallback.removeAttribute('hidden');
+            return;
+        }
+        editCoverImg.onload = () => {
+            editCoverImg.hidden = false;
+            editCoverFallback.setAttribute('hidden', '');
+        };
+        editCoverImg.onerror = () => {
+            editCoverImg.hidden = true;
+            editCoverFallback.removeAttribute('hidden');
+        };
+        editCoverImg.hidden = true;
+        editCoverFallback.removeAttribute('hidden');
+        editCoverImg.src = url;
+    }
+
+    function openTrackEditDialog(trackOrId) {
+        if (!trackEditDialog) {
+            return;
+        }
+        const base = typeof trackOrId === 'number' ? getTrackById(trackOrId) : trackOrId;
+        const fresh = base ? (getTrackById(base.id) || base) : null;
+        if (!fresh) {
+            showToast(t('player.unavailable'), true);
+            return;
+        }
+        state.editingTrackId = fresh.id;
+        state.editingCover = fresh.cover || null;
+        editTitle.value = fresh.title || '';
+        editArtist.value = fresh.artist || '';
+        editAlbum.value = fresh.album || '';
+        editGenre.value = fresh.genre || '';
+        editYear.value = fresh.year === null || fresh.year === undefined ? '' : String(fresh.year);
+        editTrackNo.value = fresh.trackNo === null || fresh.trackNo === undefined ? '' : String(fresh.trackNo);
+        editLyrics.value = fresh.lyrics || '';
+        renderEditCoverPreview(state.editingCover);
+        const canWriteFile = fresh.source === 'local' && Boolean(fresh.path);
+        editWriteFileRow.hidden = !canWriteFile;
+        editWriteFile.checked = canWriteFile;
+        editWriteFileHint.textContent = canWriteFile ? t('edit.writeToFileHint') : t('edit.onlineHint');
+        editError.textContent = '';
+        editSave.disabled = false;
+        if (!trackEditDialog.open) {
+            trackEditDialog.showModal();
+        }
+        editTitle.focus();
+        editTitle.select();
+    }
+
+    function collectEditPayload() {
+        const title = editTitle.value.trim();
+        if (!title) {
+            editError.textContent = t('edit.errTitle');
+            editTitle.focus();
+            return null;
+        }
+        let year = null;
+        const yearRaw = editYear.value.trim();
+        if (yearRaw !== '') {
+            const value = Number(yearRaw);
+            if (!Number.isInteger(value) || value < 1000 || value > 9999) {
+                editError.textContent = t('edit.errYear');
+                editYear.focus();
+                return null;
+            }
+            year = value;
+        }
+        let trackNo = null;
+        const trackNoRaw = editTrackNo.value.trim();
+        if (trackNoRaw !== '') {
+            const value = Number(trackNoRaw);
+            if (!Number.isInteger(value) || value < 1 || value > 9999) {
+                editError.textContent = t('edit.errTrackNo');
+                editTrackNo.focus();
+                return null;
+            }
+            trackNo = value;
+        }
+        return {
+            title,
+            artist: editArtist.value.trim(),
+            album: editAlbum.value.trim(),
+            genre: editGenre.value.trim(),
+            year,
+            trackNo,
+            lyrics: editLyrics.value,
+            cover: state.editingCover || null
+        };
+    }
+
+    async function chooseEditCover() {
+        try {
+            const result = await call(api.chooseCover());
+            if (result.canceled) {
+                return;
+            }
+            state.editingCover = result.cover || null;
+            editError.textContent = '';
+            renderEditCoverPreview(state.editingCover);
+        } catch (error) {
+            editError.textContent = t('status.error', { message: error.message });
+        }
+    }
+
+    function removeEditCover() {
+        state.editingCover = null;
+        editError.textContent = '';
+        renderEditCoverPreview(null);
+    }
+
+    async function submitTrackEdit() {
+        const trackId = state.editingTrackId;
+        if (!trackId) {
+            return;
+        }
+        const payload = collectEditPayload();
+        if (!payload) {
+            return;
+        }
+        const track = getTrackById(trackId);
+        const canWriteFile = Boolean(track && track.source === 'local' && track.path);
+        const writeToFile = canWriteFile && editWriteFile.checked;
+        editError.textContent = '';
+        editSave.disabled = true;
+        try {
+            const result = await call(api.updateMetadata(trackId, payload, writeToFile));
+            trackEditDialog.close();
+            if (result.tracks) {
+                state.tracks = result.tracks;
+            }
+            await refreshAll();
+            updatePlayerUI();
+            if (result.warning) {
+                showToast(t('status.metadataSavedWarning', { warning: result.warning }), true);
+            } else {
+                showToast(t('status.metadataSaved'));
+            }
+        } catch (error) {
+            editError.textContent = t('status.error', { message: error.message });
+        } finally {
+            editSave.disabled = false;
+        }
+    }
+
+    async function copyTrackPath(track) {
+        const value = track.source === 'online' ? track.url : track.path;
+        if (!value) {
+            showToast(t('context.noPath'), true);
+            return;
+        }
+        try {
+            await navigator.clipboard.writeText(value);
+            showToast(t('context.copied'));
+        } catch (error) {
+            showToast(t('status.error', { message: error.message }), true);
+        }
+    }
+
     function openTrackMenu(track) {
         state.trackMenuTrack = track;
         trackMenuTitle.textContent = track.title || '—';
@@ -1890,6 +3461,8 @@
                 }
             }, icon(iconName), h('span', { text: label })));
         };
+        addAction('next', t('context.playNext'), () => enqueueAfterCurrent(track.id));
+        addAction('queue', t('context.addToQueue'), () => enqueueAtEnd(track.id));
         addAction('heart', track.favorite ? t('context.favoriteRemove') : t('context.favoriteAdd'),
             () => toggleFavorite(track.id));
         addAction('plus', t('context.addToPlaylist'), () => openAddToPlaylist(track.id));
@@ -1911,6 +3484,7 @@
                     state.tracks = result.tracks || state.tracks;
                     showToast(result.track && result.track.pinned ? t('context.pinnedOn') : t('context.pinnedOff'));
                     await refreshAll();
+                    updateQueuePanel();
                 } catch (error) {
                     showToast(t('status.error', { message: error.message }), true);
                 }
@@ -1932,6 +3506,20 @@
                 });
             }
         }
+        if (track.source === 'local' && track.path) {
+            addAction('folder', t('context.showInFolder'), async () => {
+                try {
+                    await call(api.showItemInFolder(track.path));
+                } catch (error) {
+                    showToast(t('status.error', { message: error.message }), true);
+                }
+            });
+        }
+        if ((track.source === 'local' && track.path) || (track.source === 'online' && track.url)) {
+            addAction('link', t('context.copyPath'), () => copyTrackPath(track));
+        }
+        addAction('edit', t('context.editMetadata'), () => openTrackEditDialog(track.id));
+        addAction('info', t('context.trackInfo'), () => openTrackInfoDialog(track));
         addAction('trash', t('context.removeFromLibrary'), async () => {
             const confirmed = await confirmDialog(
                 t('context.removeFromLibrary'),
@@ -1941,16 +3529,14 @@
                 return;
             }
             try {
-                if (state.currentTrackId === track.id) {
+                const removedWasCurrent = state.currentTrackId === track.id;
+                if (removedWasCurrent) {
                     stopPlayback();
                 }
                 const result = await call(api.removeTrack(track.id));
                 state.tracks = result.tracks || state.tracks;
                 state.queue = state.queue.filter((id) => id !== track.id);
-                if (state.currentTrackId === track.id) {
-                    state.currentTrackId = null;
-                    state.queueIndex = -1;
-                }
+                syncQueueIndexAfterRemoval(removedWasCurrent);
                 await refreshAll();
                 showToast(t('context.trackRemoved'));
             } catch (error) {
@@ -1961,13 +3547,10 @@
     }
 
     function stopPlayback() {
-        engine.pause();
-        try {
-            audio.removeAttribute('src');
-            audio.load();
-        } catch (error) {
-            // ignore
-        }
+        finishCurrentPlayEvent('manual');
+        state.crossfading = false;
+        state.suppressLoadError = false;
+        engine.stopAll();
         state.playing = false;
         state.currentTrackId = null;
         currentTimeEl.textContent = '0:00';
@@ -2713,6 +4296,7 @@
     }
 
     function updateSleepStatus() {
+        sleepBtn.classList.toggle('active', Boolean(state.sleepEndsAt));
         if (!state.sleepEndsAt) {
             sleepBadge.hidden = true;
             sleepStatusEl.textContent = t('sleep.off');
@@ -2732,20 +4316,30 @@
             return;
         }
         stopSleepTimer();
+        state.sleepOriginalVolume = state.playback.volume;
+        state.sleepFadeStarted = false;
         state.sleepEndsAt = Date.now() + Math.round(value * 60000);
+        const fadeSec = Math.max(0, Number(state.settings.sleepFadeSec ?? 30) || 0);
         state.sleepInterval = setInterval(() => {
-            if (!state.sleepEndsAt || Date.now() >= state.sleepEndsAt) {
+            const remainingMs = state.sleepEndsAt ? state.sleepEndsAt - Date.now() : 0;
+            if (!state.sleepEndsAt || remainingMs <= 0) {
                 const wasActive = Boolean(state.sleepEndsAt);
-                stopSleepTimer();
                 if (wasActive) {
                     engine.pause();
                     state.playing = false;
+                    stopSleepTimer();
                     updatePlayerUI();
                     savePlaybackNow();
                     showToast(t('sleep.ended'));
                     updateSleepStatus();
+                } else {
+                    stopSleepTimer();
                 }
                 return;
+            }
+            if (fadeSec > 0 && !state.sleepFadeStarted && remainingMs <= fadeSec * 1000) {
+                state.sleepFadeStarted = true;
+                engine.fadeToSilence(remainingMs / 1000);
             }
             updateSleepStatus();
         }, 1000);
@@ -2757,54 +4351,95 @@
             clearInterval(state.sleepInterval);
             state.sleepInterval = null;
         }
+        const wasFading = state.sleepFadeStarted;
         state.sleepEndsAt = 0;
+        state.sleepFadeStarted = false;
+        if (wasFading || state.sleepOriginalVolume !== null) {
+            engine.cancelFade();
+        }
+        state.sleepOriginalVolume = null;
         updateSleepStatus();
     }
 
     // --- События аудио -----------------------------------------------------
 
     function bindAudioEvents() {
-        audio.addEventListener('loadedmetadata', () => {
-            if (state.pendingSeek !== null) {
-                engine.seek(state.pendingSeek);
-                state.pendingSeek = null;
+        const onActive = (handler) => (event) => {
+            if (event.currentTarget !== engine.element) {
+                return;
             }
-            updatePlayerUI();
-        });
-        audio.addEventListener('durationchange', updatePlayerUI);
-        audio.addEventListener('timeupdate', () => {
-            const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
-            if (!state.seeking) {
-                currentTimeEl.textContent = formatTime(audio.currentTime);
-                if (duration > 0) {
-                    seekBar.value = String(Math.round((audio.currentTime / duration) * 1000));
+            handler(event);
+        };
+        engine.getElements().forEach((element) => {
+            element.addEventListener('loadedmetadata', onActive(() => {
+                state.suppressLoadError = false;
+                if (state.pendingSeek !== null) {
+                    engine.seek(state.pendingSeek);
+                    state.pendingSeek = null;
                 }
-            }
-            syncLyrics();
-            state.timeSaveCounter++;
-            if (state.timeSaveCounter >= 40) {
-                state.timeSaveCounter = 0;
-                scheduleSavePlayback();
-            }
-        });
-        audio.addEventListener('play', () => {
-            state.playing = true;
-            updatePlayerUI();
-        });
-        audio.addEventListener('pause', () => {
-            state.playing = false;
-            updatePlayerUI();
-            savePlaybackNow();
-        });
-        audio.addEventListener('ended', () => {
-            nextTrack(true);
-        });
-        audio.addEventListener('error', () => {
-            if (state.currentTrackId) {
-                showToast(t('player.unavailable'), true);
-            }
-            state.playing = false;
-            updatePlayerUI();
+                updatePlayerUI();
+            }));
+            element.addEventListener('durationchange', onActive(updatePlayerUI));
+            element.addEventListener('timeupdate', onActive(() => {
+                const active = engine.element;
+                const duration = Number.isFinite(active.duration) ? active.duration : 0;
+                if (!state.seeking) {
+                    currentTimeEl.textContent = formatTime(active.currentTime);
+                    if (duration > 0) {
+                        seekBar.value = String(Math.round((active.currentTime / duration) * 1000));
+                        updateRangeFill(seekBar);
+                    }
+                }
+                if (!state.seeking && state.playing && !state.crossfading && state.repeat !== 'one') {
+                    const fadeMs = engine.getFadeMs();
+                    if (fadeMs > 0 && duration > 0) {
+                        const remaining = duration - active.currentTime;
+                        if (remaining > 0 && remaining <= fadeMs / 1000) {
+                            const nextIndexValue = nextIndex(1, true);
+                            if (nextIndexValue >= 0) {
+                                finishCurrentPlayEvent('auto-next');
+                                state.crossfading = true;
+                                Promise.resolve(nextTrack(true)).catch(() => {
+                                    state.crossfading = false;
+                                });
+                            }
+                        }
+                    }
+                }
+                syncLyrics();
+                pushMiniState();
+                state.timeSaveCounter++;
+                if (state.timeSaveCounter >= 40) {
+                    state.timeSaveCounter = 0;
+                    scheduleSavePlayback();
+                }
+            }));
+            element.addEventListener('play', onActive(() => {
+                state.playing = true;
+                updatePlayerUI();
+            }));
+            element.addEventListener('pause', onActive(() => {
+                state.playing = false;
+                updatePlayerUI();
+                savePlaybackNow();
+            }));
+            element.addEventListener('ended', onActive(() => {
+                if (state.crossfading) {
+                    return;
+                }
+                finishCurrentPlayEvent('ended');
+                nextTrack(true);
+            }));
+            element.addEventListener('error', onActive(() => {
+                if (state.suppressLoadError) {
+                    // Ошибка фоновой загрузки восстановленного трека при старте — без тоста.
+                    state.suppressLoadError = false;
+                } else if (state.currentTrackId) {
+                    showToast(t('player.unavailable'), true);
+                }
+                state.playing = false;
+                updatePlayerUI();
+            }));
         });
     }
 
@@ -2899,6 +4534,44 @@
                 themeDialog.close();
             }
         });
+        if (trackInfoClose) {
+            trackInfoClose.addEventListener('click', () => trackInfoDialog.close());
+        }
+        if (trackInfoDialog) {
+            trackInfoDialog.addEventListener('click', (event) => {
+                if (event.target === trackInfoDialog) {
+                    trackInfoDialog.close();
+                }
+            });
+        }
+        if (trackEditDialog) {
+            editCancel.addEventListener('click', () => trackEditDialog.close());
+            editCoverChoose.addEventListener('click', chooseEditCover);
+            editCoverRemove.addEventListener('click', removeEditCover);
+            trackEditDialog.addEventListener('click', (event) => {
+                if (event.target === trackEditDialog) {
+                    trackEditDialog.close();
+                }
+            });
+            trackEditDialog.addEventListener('close', () => {
+                state.editingTrackId = null;
+                state.editingCover = undefined;
+                editError.textContent = '';
+            });
+            trackEditForm.addEventListener('submit', (event) => {
+                event.preventDefault();
+                submitTrackEdit();
+            });
+            editTitle.addEventListener('input', () => {
+                editError.textContent = '';
+            });
+            editYear.addEventListener('input', () => {
+                editError.textContent = '';
+            });
+            editTrackNo.addEventListener('input', () => {
+                editError.textContent = '';
+            });
+        }
         winMinBtn.addEventListener('click', () => api.minimizeWindow());
         winMaxBtn.addEventListener('click', () => {
             api.toggleMaximizeWindow().then((result) => {
@@ -2937,17 +4610,18 @@
         });
 
         seekBar.addEventListener('input', () => {
-            if (!Number.isFinite(audio.duration) || audio.duration <= 0) {
+            if (!Number.isFinite(engine.element.duration) || engine.element.duration <= 0) {
                 return;
             }
             state.seeking = true;
-            const target = (Number(seekBar.value) / 1000) * audio.duration;
+            const target = (Number(seekBar.value) / 1000) * engine.element.duration;
             currentTimeEl.textContent = formatTime(target);
+            updateRangeFill(seekBar);
         });
         seekBar.addEventListener('change', () => {
             state.seeking = false;
-            if (Number.isFinite(audio.duration) && audio.duration > 0) {
-                engine.seek((Number(seekBar.value) / 1000) * audio.duration);
+            if (Number.isFinite(engine.element.duration) && engine.element.duration > 0) {
+                engine.seek((Number(seekBar.value) / 1000) * engine.element.duration);
             }
             savePlaybackNow();
         });
@@ -2982,6 +4656,11 @@
         });
         eqBtn.addEventListener('click', openEqDialog);
         sleepBtn.addEventListener('click', openSleepDialog);
+        if (miniBtn) {
+            miniBtn.addEventListener('click', () => {
+                api.toggleMiniPlayer().catch(() => {});
+            });
+        }
         $('lyrics-close-btn').addEventListener('click', () => toggleSidePanel('lyrics'));
         $('queue-close-btn').addEventListener('click', () => toggleSidePanel('queue'));
         $('queue-clear-btn').addEventListener('click', () => {
@@ -3085,6 +4764,24 @@
         // Меню трека
         trackMenuDialog.querySelector('#track-menu-cancel').addEventListener('click', () => trackMenuDialog.close());
 
+        // Умные плейлисты: добавление правила
+        if (newSmartBtn) {
+            newSmartBtn.addEventListener('click', openSmartDialog);
+        }
+        if (smartForm) {
+            smartTypeSelect.addEventListener('change', renderSmartParams);
+            smartCancel.addEventListener('click', () => smartDialog.close());
+            smartForm.addEventListener('submit', async (event) => {
+                event.preventDefault();
+                const rule = collectSmartRuleFromDialog();
+                if (!rule) {
+                    return;
+                }
+                smartDialog.close();
+                await addSmartRule(rule);
+            });
+        }
+
         // Горячие клавиши внутри окна
         window.addEventListener('keydown', (event) => {
             const target = event.target;
@@ -3114,6 +4811,9 @@
             }
             const modifier = event.ctrlKey || event.metaKey;
             if (!modifier) {
+                return;
+            }
+            if (isEditable && String(event.key).toLowerCase() !== 'f') {
                 return;
             }
             if (event.key === 'ArrowRight') {
@@ -3192,7 +4892,9 @@
 
         // События main-процесса
         api.onCommand((command) => {
-            if (command === 'play-pause') {
+            if (command && typeof command === 'object') {
+                handlePlayerCommand(command);
+            } else if (command === 'play-pause') {
                 togglePlayPause();
             } else if (command === 'next') {
                 nextTrack(false);
@@ -3208,13 +4910,32 @@
             refreshAll().catch(() => {});
         });
         api.onLibraryProgress((info) => {
-            if (info && info.total > 0) {
-                showToast(t('status.libraryProgress', {
-                    done: info.processed,
-                    total: info.total,
-                    name: info.name || ''
-                }));
+            if (!info || !(info.total > 0)) {
+                return;
             }
+            if (libraryProgress && libraryProgressFill) {
+                const total = Math.max(1, Number(info.total) || 1);
+                const processed = Math.max(0, Math.min(total, Number(info.processed) || 0));
+                const percent = Math.max(0, Math.min(100, Math.round((processed / total) * 100)));
+                if (state.libraryProgressTimer) {
+                    clearTimeout(state.libraryProgressTimer);
+                    state.libraryProgressTimer = null;
+                }
+                libraryProgress.hidden = false;
+                libraryProgressFill.style.width = percent + '%';
+                if (processed >= total) {
+                    state.libraryProgressTimer = setTimeout(() => {
+                        libraryProgress.hidden = true;
+                        libraryProgressFill.style.width = '0%';
+                        state.libraryProgressTimer = null;
+                    }, 1500);
+                }
+            }
+            showToast(t('status.libraryProgress', {
+                done: info.processed,
+                total: info.total,
+                name: info.name || ''
+            }));
         });
         api.onOnlineProgress((info) => {
             if (!info) {
@@ -3225,7 +4946,6 @@
             }
         });
         api.onTransferProgress((info) => updateTransferProgress(info));
-
         window.addEventListener('beforeunload', () => {
             savePlaybackNow();
         });
@@ -3265,18 +4985,27 @@
             updatePlayerTrackInfo(lastTrack);
             updateLyricsPanel();
             state.pendingSeek = playback.position > 0 ? playback.position : null;
-            engine.setSource(mediaUrl(lastTrack.id));
-            engine.setNormalization(Boolean(state.settings.normalizeVolume), lastTrack.replaygain);
-            // После загрузки метаданных перемотка выполнится в loadedmetadata,
-            // но если браузер не применит её к паузе, попробуем ещё раз.
-            const trySeek = () => {
-                if (state.pendingSeek !== null && Number.isFinite(audio.duration) && audio.duration > 0) {
-                    engine.seek(Math.min(state.pendingSeek, audio.duration));
-                    state.pendingSeek = null;
-                }
-            };
-            audio.addEventListener('loadedmetadata', trySeek, { once: true });
-            audio.addEventListener('canplay', trySeek, { once: true });
+            const canLoadRestored = lastTrack.source !== 'online' || Boolean(lastTrack.path);
+            if (canLoadRestored) {
+                state.suppressLoadError = true;
+                engine.setSource(mediaUrl(lastTrack.id));
+                engine.setNormalization(Boolean(state.settings.normalizeVolume), lastTrack.replaygain);
+                // После загрузки метаданных перемотка выполнится в loadedmetadata,
+                // но если браузер не применит её к паузе, попробуем ещё раз.
+                const trySeek = () => {
+                    state.suppressLoadError = false;
+                    if (state.pendingSeek !== null && Number.isFinite(engine.element.duration) && engine.element.duration > 0) {
+                        engine.seek(Math.min(state.pendingSeek, engine.element.duration));
+                        state.pendingSeek = null;
+                    }
+                };
+                engine.element.addEventListener('loadedmetadata', trySeek, { once: true });
+                engine.element.addEventListener('canplay', trySeek, { once: true });
+            } else {
+                // Онлайн-трек без кэша: src не ставим (иначе ошибка 404 при старте),
+                // догрузим и запустим при первом нажатии Play.
+                engine.setNormalization(Boolean(state.settings.normalizeVolume), lastTrack.replaygain);
+            }
         }
         updatePlayerUI();
         updateQueuePanel();
@@ -3315,6 +5044,7 @@
             await restorePlayback();
 
             // Применяем настройки звука/интерфейса
+            engine.setFadeMs(Number(state.settings.crossfadeMs) || 0);
             engine.setEqEnabled(Boolean(state.settings.eqEnabled));
             engine.setEqBands(state.settings.eqBands || window.EQ_PRESETS.flat);
             applyNormalization();
@@ -3324,6 +5054,8 @@
             }
             applySidePanels();
             updatePlayerUI();
+            applyMiniUi();
+            pushMiniState(true);
 
             state.currentView = { type: 'tracks' };
             updateNavActive();

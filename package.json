@@ -6,15 +6,24 @@
   "author": "Shurixxs",
   "license": "MIT",
   "private": true,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Shurixxs/TTOORRPlayer.git"
+  },
+  "homepage": "https://github.com/Shurixxs/TTOORRPlayer#readme",
+  "bugs": {
+    "url": "https://github.com/Shurixxs/TTOORRPlayer/issues"
+  },
   "scripts": {
     "start": "electron .",
-    "check": "node --check src/main/main.js && node --check src/main/database.js && node --check src/main/metadata.js && node --check src/main/online.js && node --check src/main/transfer.js && node --check src/main/media-server.js && node --check src/main/settings.js && node --check src/preload.js && node --check src/renderer/app.js && node --check src/renderer/audio.js && node --check src/renderer/i18n.js",
+    "check": "node --check src/main/main.js && node --check src/main/database.js && node --check src/main/metadata.js && node --check src/main/online.js && node --check src/main/transfer.js && node --check src/main/media-server.js && node --check src/main/settings.js && node --check src/preload.js && node --check src/renderer/app.js && node --check src/renderer/audio.js && node --check src/renderer/i18n.js && node --check src/renderer/mini.js",
     "pack": "electron-builder --dir",
     "dist": "electron-builder --win nsis",
     "build:helper": "powershell -NoProfile -ExecutionPolicy Bypass -File build/build-helper.ps1"
   },
   "dependencies": {
     "music-metadata": "7.14.0",
+    "node-taglib-sharp": "^6.0.3",
     "sql.js": "^1.17.0"
   },
   "devDependencies": {

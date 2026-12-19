@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy"
+          content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: http://127.0.0.1:*; connect-src 'none'; base-uri 'none'; form-action 'none'">
+    <title>TTOORRPlayer — Mini</title>
+    <link rel="stylesheet" href="mini.css">
+</head>
+<body>
+<svg class="mini-sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13 M3 18a3 3 0 1 0 6 0 3 3 0 1 0-6 0 M15 16a3 3 0 1 0 6 0 3 3 0 1 0-6 0"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 4v16 M16 4v16"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24"><path d="M19 20L9 12l10-8z M5 4v16"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M5 4l10 8-10 8z M19 4v16"/></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4z M15.54 8.46a5 5 0 0 1 0 7.07 M19.07 4.93a10 10 0 0 1 0 14.14"/></symbol>
+    <symbol id="i-volume-x" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4z M22 9l-6 6 M16 9l6 6"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M9 4H4v5 M4 4l6 6 M15 20h5v-5 M20 20l-6-6"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M18 6L6 18 M6 6l12 12"/></symbol>
+</svg>
+
+<div class="mini-window">
+    <div class="mini-cover">
+        <img id="mini-cover-img" alt="" hidden>
+        <svg id="mini-cover-fallback" class="icon" aria-hidden="true"><use href="#i-music"></use></svg>
+    </div>
+    <div class="mini-main">
+        <div class="mini-meta">
+            <span id="mini-title" class="mini-title">Ничего не играет</span>
+            <span id="mini-artist" class="mini-artist"></span>
+        </div>
+        <div class="mini-progress">
+            <span id="mini-current" class="mini-time">0:00</span>
+            <input id="mini-seek" class="mini-range" type="range" min="0" max="1000" step="1" value="0" aria-label="Перемотка">
+            <span id="mini-duration" class="mini-time">0:00</span>
+        </div>
+        <div class="mini-volume">
+            <button id="mini-mute" class="mini-btn mini-btn-tiny" type="button" aria-label="Без звука"><svg class="icon" aria-hidden="true"><use href="#i-volume"></use></svg></button>
+            <input id="mini-volume" class="mini-range" type="range" min="0" max="100" step="1" value="80" aria-label="Громкость">
+        </div>
+    </div>
+    <div class="mini-controls">
+        <button id="mini-prev" class="mini-btn" type="button" aria-label="Предыдущий трек"><svg class="icon" aria-hidden="true"><use href="#i-prev"></use></svg></button>
+        <button id="mini-play" class="mini-btn primary" type="button" aria-label="Воспроизвести"><svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg></button>
+        <button id="mini-next" class="mini-btn" type="button" aria-label="Следующий трек"><svg class="icon" aria-hidden="true"><use href="#i-next"></use></svg></button>
+    </div>
+    <div class="mini-side">
+        <button id="mini-expand" class="mini-btn mini-btn-side" type="button" aria-label="Развернуть"><svg class="icon" aria-hidden="true"><use href="#i-expand"></use></svg></button>
+        <button id="mini-close" class="mini-btn mini-btn-side" type="button" aria-label="Закрыть"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button>
+    </div>
+</div>
+<script src="mini.js"></script>
+</body>
+</html>

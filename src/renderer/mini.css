@@ -1,0 +1,342 @@
+/* TTOORRPlayer — мини-плеер (отдельное окно). Токены тем дублируют палитру styles.css. */
+
+* {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background: transparent;
+    font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+.mini-sprite {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+}
+
+.icon {
+    width: 16px;
+    height: 16px;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+:root,
+html[data-theme="dark"] {
+    color-scheme: dark;
+    --mini-bg: #16181d;
+    --mini-border: rgba(255, 255, 255, 0.10);
+    --mini-surface: rgba(255, 255, 255, 0.06);
+    --mini-surface-2: rgba(255, 255, 255, 0.12);
+    --mini-text: #f3f4f6;
+    --mini-strong: #ffffff;
+    --mini-muted: #8b93a4;
+    --mini-accent: #4f7cff;
+    --mini-accent-hover: #7aa2ff;
+    --mini-on-accent: #ffffff;
+    --mini-track: rgba(255, 255, 255, 0.12);
+    --mini-shadow: rgba(0, 0, 0, 0.5);
+}
+
+html[data-theme="light"] {
+    color-scheme: light;
+    --mini-bg: #ffffff;
+    --mini-border: rgba(17, 24, 39, 0.12);
+    --mini-surface: rgba(17, 24, 39, 0.05);
+    --mini-surface-2: rgba(17, 24, 39, 0.10);
+    --mini-text: #111827;
+    --mini-strong: #0b0f19;
+    --mini-muted: #6b7280;
+    --mini-accent: #2563eb;
+    --mini-accent-hover: #1d4ed8;
+    --mini-on-accent: #ffffff;
+    --mini-track: rgba(17, 24, 39, 0.12);
+    --mini-shadow: rgba(0, 0, 0, 0.2);
+}
+
+html[data-theme="graphite"] {
+    color-scheme: dark;
+    --mini-bg: #1b1d21;
+    --mini-border: rgba(255, 255, 255, 0.09);
+    --mini-surface: rgba(255, 255, 255, 0.05);
+    --mini-surface-2: rgba(255, 255, 255, 0.11);
+    --mini-text: #f0f3f1;
+    --mini-strong: #ffffff;
+    --mini-muted: #8b9490;
+    --mini-accent: #34d399;
+    --mini-accent-hover: #6ee7b7;
+    --mini-on-accent: #052e1f;
+    --mini-track: rgba(255, 255, 255, 0.10);
+    --mini-shadow: rgba(0, 0, 0, 0.45);
+}
+
+html[data-theme="mono"] {
+    color-scheme: dark;
+    --mini-bg: #111112;
+    --mini-border: rgba(255, 255, 255, 0.12);
+    --mini-surface: rgba(255, 255, 255, 0.06);
+    --mini-surface-2: rgba(255, 255, 255, 0.14);
+    --mini-text: #f4f4f5;
+    --mini-strong: #ffffff;
+    --mini-muted: #a1a1aa;
+    --mini-accent: #f4f4f5;
+    --mini-accent-hover: #ffffff;
+    --mini-on-accent: #111111;
+    --mini-track: rgba(255, 255, 255, 0.14);
+    --mini-shadow: rgba(0, 0, 0, 0.7);
+}
+
+html[data-theme="glass"] {
+    color-scheme: dark;
+    --mini-bg: rgba(16, 18, 24, 0.72);
+    --mini-border: rgba(255, 255, 255, 0.16);
+    --mini-surface: rgba(255, 255, 255, 0.08);
+    --mini-surface-2: rgba(255, 255, 255, 0.16);
+    --mini-text: #f8fafc;
+    --mini-strong: #ffffff;
+    --mini-muted: rgba(248, 250, 252, 0.66);
+    --mini-accent: #60a5fa;
+    --mini-accent-hover: #93c5fd;
+    --mini-on-accent: #ffffff;
+    --mini-track: rgba(255, 255, 255, 0.16);
+    --mini-shadow: rgba(0, 0, 0, 0.45);
+}
+
+.mini-window {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    background: var(--mini-bg);
+    color: var(--mini-text);
+    border: 1px solid var(--mini-border);
+    border-radius: 14px;
+    -webkit-app-region: drag;
+    user-select: none;
+    overflow: hidden;
+}
+
+.mini-cover {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 64px;
+    height: 64px;
+    flex: none;
+    border-radius: 10px;
+    background: var(--mini-surface);
+    color: var(--mini-muted);
+    overflow: hidden;
+}
+
+.mini-cover img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.mini-cover .icon {
+    width: 24px;
+    height: 24px;
+}
+
+.mini-main {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    flex: 1;
+    min-width: 0;
+}
+
+.mini-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+}
+
+.mini-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--mini-strong);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.mini-artist {
+    font-size: 11px;
+    color: var(--mini-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.mini-progress,
+.mini-volume {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.mini-time {
+    flex: none;
+    min-width: 30px;
+    font-size: 10px;
+    color: var(--mini-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.mini-time:last-child {
+    text-align: right;
+}
+
+.mini-range {
+    -webkit-appearance: none;
+    appearance: none;
+    flex: 1;
+    min-width: 0;
+    height: 14px;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    cursor: pointer;
+    -webkit-app-region: no-drag;
+}
+
+.mini-range::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 999px;
+    background: linear-gradient(90deg,
+        var(--mini-accent) 0%,
+        var(--mini-accent) var(--range-progress, 0%),
+        var(--mini-track) var(--range-progress, 0%),
+        var(--mini-track) 100%);
+}
+
+.mini-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 10px;
+    height: 10px;
+    margin-top: -3px;
+    border: none;
+    border-radius: 50%;
+    background: var(--mini-accent);
+}
+
+.mini-range:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.mini-controls {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex: none;
+}
+
+.mini-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--mini-text);
+    cursor: pointer;
+    -webkit-app-region: no-drag;
+}
+
+.mini-btn:hover:not(:disabled) {
+    background: var(--mini-surface);
+}
+
+.mini-btn:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.mini-btn:focus-visible {
+    outline: 2px solid var(--mini-accent);
+    outline-offset: 1px;
+}
+
+.mini-btn .icon {
+    width: 16px;
+    height: 16px;
+}
+
+.mini-btn.primary {
+    width: 34px;
+    height: 34px;
+    background: var(--mini-accent);
+    color: var(--mini-on-accent);
+}
+
+.mini-btn.primary:hover:not(:disabled) {
+    background: var(--mini-accent-hover);
+}
+
+.mini-btn.primary .icon {
+    width: 18px;
+    height: 18px;
+    stroke-width: 2.2;
+}
+
+.mini-btn-tiny {
+    width: 20px;
+    height: 20px;
+}
+
+.mini-btn-tiny .icon {
+    width: 14px;
+    height: 14px;
+}
+
+.mini-side {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex: none;
+}
+
+.mini-btn-side {
+    width: 22px;
+    height: 22px;
+    color: var(--mini-muted);
+}
+
+.mini-btn-side .icon {
+    width: 13px;
+    height: 13px;
+}
+
+.mini-btn-side:hover:not(:disabled) {
+    color: var(--mini-text);
+}

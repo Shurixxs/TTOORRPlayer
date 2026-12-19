@@ -230,11 +230,103 @@ async function scanFolder(folder, database, coversDir, onProgress) {
     return { processed, total: files.length };
 }
 
+function saveCoverFile(filePath, coversDir) {
+    const resolved = path.resolve(filePath);
+    const ext = path.extname(resolved).toLowerCase().replace(/^\./, '');
+    if (!['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(ext)) {
+        throw new Error('Поддерживаются только JPG, PNG, WebP и GIF');
+    }
+    const stat = fs.statSync(resolved);
+    if (!stat.isFile() || stat.size <= 0 || stat.size > 12 * 1024 * 1024) {
+        throw new Error('Некорректный размер изображения');
+    }
+    const data = fs.readFileSync(resolved);
+    const format = ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg' : 'image/' + ext;
+    return saveCover({ format, data }, coversDir);
+}
+
+// Запись тегов в локальный аудиофайл: работаем с копией во временном файле
+// в той же папке, затем атомарно заменяем оригинал (rename).
+function writeTagsToFile(filePath, fields, coverPath) {
+    const source = path.resolve(filePath);
+    if (!fs.existsSync(source)) {
+        throw new Error('Файл не найден');
+    }
+    let taglib;
+    try {
+        taglib = require('node-taglib-sharp');
+    } catch (error) {
+        throw new Error('Модуль записи тегов недоступен');
+    }
+    const dir = path.dirname(source);
+    const ext = path.extname(source);
+    const temp = path.join(
+        dir,
+        '.ttoorr-tag-' + process.pid + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + ext);
+    fs.copyFileSync(source, temp);
+    try {
+        let file = null;
+        try {
+            file = taglib.File.createFromPath(temp);
+            if (!file.isWritable) {
+                throw new Error('Формат файла не поддерживается для записи тегов');
+            }
+            const tag = file.tag;
+            tag.title = fields.title || '';
+            tag.performers = fields.artist ? [fields.artist] : [];
+            tag.album = fields.album || '';
+            tag.genres = String(fields.genre || '')
+                .split(/[,;]+/)
+                .map((part) => part.trim())
+                .filter(Boolean);
+            tag.year = Number.isInteger(fields.year) && fields.year > 0 ? fields.year : 0;
+            tag.track = Number.isInteger(fields.trackNo) && fields.trackNo > 0 ? fields.trackNo : 0;
+            tag.lyrics = fields.lyrics || '';
+            if (coverPath && fs.existsSync(coverPath)) {
+                tag.pictures = [taglib.Picture.fromPath(coverPath)];
+            } else {
+                tag.pictures = [];
+            }
+            file.save();
+        } finally {
+            if (file) {
+                try {
+                    file.dispose();
+                } catch (error) {
+                    // ignore
+                }
+            }
+        }
+        try {
+            fs.renameSync(temp, source);
+        } catch (renameError) {
+            // На Windows файл может быть занят другим процессом — пробуем перезаписать содержимое.
+            try {
+                fs.copyFileSync(temp, source);
+            } catch (copyError) {
+                throw new Error('Не удалось заменить файл: ' + (copyError.message || renameError.message));
+            }
+        }
+        const stat = fs.statSync(source);
+        return { fileSize: stat.size, fileMtime: stat.mtimeMs };
+    } finally {
+        try {
+            if (fs.existsSync(temp)) {
+                fs.rmSync(temp, { force: true });
+            }
+        } catch (error) {
+            // ignore
+        }
+    }
+}
+
 module.exports = {
     AUDIO_EXTENSIONS,
     isAudioFile,
     collectAudioFiles,
     parseTrack,
     scanFiles,
-    scanFolder
+    scanFolder,
+    saveCoverFile,
+    writeTagsToFile
 };
