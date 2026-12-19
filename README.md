@@ -4,7 +4,7 @@
 
 **Локальный музыкальный плеер для Windows** — библиотека, онлайн-треки, умные плейлисты, статистика, редактор тегов и мини-плеер.
 
-[![Version](https://img.shields.io/badge/version-1.0.0-5b8cff?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.0.1-5b8cff?style=flat-square)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-MIT-22c55e?style=flat-square)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D6?style=flat-square)]()
 [![Electron](https://img.shields.io/badge/Electron-45-47848F?style=flat-square&logo=electron&logoColor=white)]()
@@ -78,7 +78,7 @@ TTOORRPlayer — настольный плеер для Windows, который 
 ## Установка
 
 ### Готовый установщик
-Скачайте `TTOORRPlayer-1.0.0-setup.exe` из раздела **[Releases](https://github.com/Shurixxs/TTOORRPlayer/releases/latest)**.
+Скачайте `TTOORRPlayer-1.0.1-setup.exe` из раздела **[Releases](https://github.com/Shurixxs/TTOORRPlayer/releases/latest)**.
 
 - Требования: Windows 10/11 x64; для онлайн-треков и импорта из сервисов нужен интернет.
 - Установщик не подписан сертификатом, поэтому SmartScreen может показать предупреждение — «Подробнее» → «Выполнить в любом случае».
@@ -96,7 +96,7 @@ npm start
 ```bash
 npm run check        # node --check по всем JS-файлам
 npm run pack         # распакованная сборка в dist/win-unpacked
-npm run dist         # установщик dist/TTOORRPlayer-1.0.0-setup.exe
+npm run dist         # установщик dist/TTOORRPlayer-1.0.1-setup.exe
 ```
 
 Для сборки нужны `vendor/yt-dlp.exe` и `vendor/win-blur-helper.exe` (размытие фона и скругление углов окна).
@@ -153,7 +153,7 @@ docs/         screenshots/
 
 - [Releases](https://github.com/Shurixxs/TTOORRPlayer/releases/latest)
 - [CHANGELOG](CHANGELOG.md)
-- [Release Notes 1.0.0](RELEASE_NOTES.md)
+- [Release Notes 1.0.1](RELEASE_NOTES.md)
 
 ## Лицензия
 

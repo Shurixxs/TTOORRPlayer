@@ -1,6 +1,6 @@
 {
   "name": "ttoorrplayer",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "TTOORRPlayer — локальный музыкальный плеер на Electron",
   "main": "src/main/main.js",
   "author": "Shurixxs",
