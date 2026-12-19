@@ -33,17 +33,11 @@
 
 ## Скриншоты
 
-<!-- Добавьте ссылки/изображения перед публикацией релиза -->
-
 | Тёмная тема | Стекло |
 |:---:|:---:|
 | ![Тёмная тема](https://raw.githubusercontent.com/Shurixxs/TTOORRPlayer/main/docs/screenshots/player.png) | ![Стекло](https://raw.githubusercontent.com/Shurixxs/TTOORRPlayer/main/docs/screenshots/theme-glass.png) |
-
-<!--
-| Статистика | Мини-плеер |
-|:---:|:---:|
+| **Статистика** | **Мини-плеер** |
 | ![Статистика](https://raw.githubusercontent.com/Shurixxs/TTOORRPlayer/main/docs/screenshots/stats.png) | ![Мини-плеер](https://raw.githubusercontent.com/Shurixxs/TTOORRPlayer/main/docs/screenshots/mini-player.png) |
--->
 
 ## Файлы и контрольные суммы
 

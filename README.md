@@ -17,22 +17,11 @@ TTOORRPlayer — настольный плеер для Windows, который 
 
 ## Скриншоты
 
-<!--
-  Замените/добавьте файлы в docs/screenshots/ и раскомментируйте нужные строки:
-  - docs/screenshots/player.png       — тёмная тема (главный экран)
-  - docs/screenshots/theme-glass.png  — тема «Стекло»
-  - docs/screenshots/stats.png        — экран статистики (TODO: добавить скриншот)
-  - docs/screenshots/mini-player.png  — мини-плеер (TODO: добавить скриншот)
--->
-
 | | |
 |:---:|:---:|
 | <img src="docs/screenshots/player.png" width="100%"> Тёмная тема | <img src="docs/screenshots/theme-glass.png" width="100%"> Тема «Стекло» |
 | <img src="docs/screenshots/theme-light.png" width="100%"> Светлая тема | <img src="docs/screenshots/pinned-sidebar.png" width="100%"> Закреплённая боковая панель |
-
-<!--
 | <img src="docs/screenshots/stats.png" width="100%"> Статистика прослушиваний | <img src="docs/screenshots/mini-player.png" width="100%"> Мини-плеер |
--->
 
 ## Возможности
 
