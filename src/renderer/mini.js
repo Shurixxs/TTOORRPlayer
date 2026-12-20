@@ -19,7 +19,7 @@
     const expandBtn = $('mini-expand');
     const closeBtn = $('mini-close');
 
-    const THEMES = ['dark', 'light', 'graphite', 'mono', 'glass'];
+    const THEMES = ['dark', 'light', 'graphite', 'mono', 'glass', 'newyear-dark', 'newyear-light'];
     const STRINGS = {
         ru: {
             noTrack: 'Ничего не играет',

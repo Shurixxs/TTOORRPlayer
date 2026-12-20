@@ -51,7 +51,8 @@ function mapTrack(row) {
         favorite: Number(row.favorite) === 1,
         favoriteAt: row.favorite_at ? String(row.favorite_at) : null,
         fileSize: Number(row.file_size) || 0,
-        fileMtime: Number(row.file_mtime) || 0
+        fileMtime: Number(row.file_mtime) || 0,
+        preview: Number(row.preview) === 1
     };
 }
 
@@ -152,12 +153,23 @@ class LibraryDatabase {
                 last_played TEXT,
                 pinned      INTEGER NOT NULL DEFAULT 0,
                 file_size   INTEGER NOT NULL DEFAULT 0,
-                file_mtime  REAL NOT NULL DEFAULT 0
+                file_mtime  REAL NOT NULL DEFAULT 0,
+                preview     INTEGER NOT NULL DEFAULT 0
             )
         `);
         this.db.run('CREATE INDEX IF NOT EXISTS idx_tracks_source ON tracks(source)');
         this.db.run('CREATE INDEX IF NOT EXISTS idx_tracks_path ON tracks(path)');
         this.db.run('CREATE INDEX IF NOT EXISTS idx_tracks_url ON tracks(url)');
+        // Миграция старых library.db: колонка preview у треков.
+        try {
+            const trackColumns = this.query('PRAGMA table_info(tracks)')
+                .map((column) => String(column.name));
+            if (!trackColumns.includes('preview')) {
+                this.db.run('ALTER TABLE tracks ADD COLUMN preview INTEGER NOT NULL DEFAULT 0');
+            }
+        } catch (error) {
+            // Колонка уже существует или таблица недоступна — работаем без неё.
+        }
         this.db.run(`
             CREATE TABLE IF NOT EXISTS playlists (
                 id         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -425,7 +437,8 @@ class LibraryDatabase {
                        file_size = CASE WHEN ? > 0 THEN ? ELSE file_size END,
                        replaygain = COALESCE(?, replaygain),
                        lyrics = CASE WHEN ? != '' THEN ? ELSE lyrics END,
-                       pinned = CASE WHEN ? = 1 THEN 1 ELSE pinned END
+                       pinned = CASE WHEN ? = 1 THEN 1 ELSE pinned END,
+                       preview = COALESCE(?, preview)
                  WHERE id = ?
             `, [
                 data.title || '', data.artist || '', data.album || '', data.genre || '',
@@ -434,7 +447,9 @@ class LibraryDatabase {
                 data.fileSize || 0, data.fileSize || 0,
                 data.replaygain === undefined ? null : data.replaygain,
                 data.lyrics || '', data.lyrics || '',
-                data.pinned ? 1 : 0, existingId
+                data.pinned ? 1 : 0,
+                data.preview === undefined || data.preview === null ? null : (data.preview ? 1 : 0),
+                existingId
             ]);
             this.persist();
             return existingId;
@@ -442,15 +457,16 @@ class LibraryDatabase {
         this.db.run(`
             INSERT INTO tracks
                 (source, path, url, title, artist, album, genre, duration,
-                 cover, replaygain, lyrics, added_at, pinned, file_size)
-            VALUES ('online', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 cover, replaygain, lyrics, added_at, pinned, file_size, preview)
+            VALUES ('online', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `, [
             data.path || null, data.url,
             data.title || data.url, data.artist || '', data.album || '', data.genre || '',
             data.duration || 0, data.cover || null,
             data.replaygain === undefined ? null : data.replaygain,
             data.lyrics || '', nowIso(),
-            data.pinned ? 1 : 0, data.fileSize || 0
+            data.pinned ? 1 : 0, data.fileSize || 0,
+            data.preview ? 1 : 0
         ]);
         const id = Number(this.db.exec('SELECT last_insert_rowid() AS id')[0].values[0][0]);
         this.persist();
@@ -468,14 +484,15 @@ class LibraryDatabase {
                SET path = ?, title = ?, artist = ?, album = ?, genre = ?, duration = ?,
                    year = ?, track_no = ?,
                    cover = ?, replaygain = ?, lyrics = ?, pinned = ?, file_size = ?, file_mtime = ?,
-                   last_played = ?
+                   last_played = ?, preview = ?
              WHERE id = ?
         `, [
             next.path, next.title, next.artist, next.album, next.genre, next.duration,
             next.year === null || next.year === undefined ? null : Number(next.year),
             next.trackNo === null || next.trackNo === undefined ? null : Number(next.trackNo),
             next.cover, next.replaygain, next.lyrics || '', next.pinned ? 1 : 0,
-            next.fileSize || 0, next.fileMtime || 0, next.lastPlayed || null, id
+            next.fileSize || 0, next.fileMtime || 0, next.lastPlayed || null,
+            next.source === 'online' && next.preview ? 1 : 0, id
         ]);
         this.persist();
         return this.getTrack(id);
@@ -959,6 +976,13 @@ class LibraryDatabase {
         this.db.run(
             'UPDATE tracks SET path = ?, file_size = ? WHERE id = ?',
             [filePath, fileSize || 0, id]);
+        this.persist();
+    }
+
+    setTrackPreview(id, preview) {
+        this.db.run(
+            'UPDATE tracks SET preview = ? WHERE id = ?',
+            [preview ? 1 : 0, id]);
         this.persist();
     }
 

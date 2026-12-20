@@ -49,6 +49,7 @@ $RECYCLE.BIN/
 
 # Служебные материалы разработки (локальные пути, черновики)
 HANDOFF.md
+CHECKPOINT.md
 .agent-index/
 .agent-state/
 design-context/

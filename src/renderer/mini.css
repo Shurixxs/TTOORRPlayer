@@ -119,6 +119,38 @@ html[data-theme="glass"] {
     --mini-shadow: rgba(0, 0, 0, 0.45);
 }
 
+html[data-theme="newyear-dark"] {
+    color-scheme: dark;
+    --mini-bg: #142338;
+    --mini-border: rgba(143, 199, 232, 0.22);
+    --mini-surface: rgba(143, 199, 232, 0.08);
+    --mini-surface-2: rgba(143, 199, 232, 0.16);
+    --mini-text: #E8EEF7;
+    --mini-strong: #ffffff;
+    --mini-muted: #B8C7DA;
+    --mini-accent: #3A9B6E;
+    --mini-accent-hover: #4DB584;
+    --mini-on-accent: #0B1B14;
+    --mini-track: rgba(143, 199, 232, 0.20);
+    --mini-shadow: rgba(0, 0, 0, 0.55);
+}
+
+html[data-theme="newyear-light"] {
+    color-scheme: light;
+    --mini-bg: #FFFFFF;
+    --mini-border: rgba(58, 124, 165, 0.22);
+    --mini-surface: rgba(58, 124, 165, 0.07);
+    --mini-surface-2: rgba(58, 124, 165, 0.14);
+    --mini-text: #1A2A3A;
+    --mini-strong: #102033;
+    --mini-muted: #4A5F7A;
+    --mini-accent: #2E7D5B;
+    --mini-accent-hover: #276749;
+    --mini-on-accent: #FFFFFF;
+    --mini-track: rgba(58, 124, 165, 0.18);
+    --mini-shadow: rgba(26, 42, 58, 0.18);
+}
+
 .mini-window {
     position: fixed;
     inset: 0;

@@ -28,6 +28,9 @@ contextBridge.exposeInMainWorld('playerApi', {
     updateMetadata: (id, patch, writeToFile) => invoke('library:update-metadata', { id, patch, writeToFile }),
     chooseCover: () => invoke('library:choose-cover'),
     findDuplicates: () => invoke('library:find-duplicates'),
+    findLyrics: () => invoke('library:find-lyrics'),
+    findLyricsOne: (trackId) => invoke('library:find-lyrics-one', trackId),
+    cancelFindLyrics: () => invoke('library:find-lyrics-cancel'),
     updateMiniState: (state) => invoke('mini:update-state', state),
     toggleMiniPlayer: () => invoke('mini:toggle'),
     getMiniState: () => invoke('mini:state'),
@@ -75,5 +78,6 @@ contextBridge.exposeInMainWorld('playerApi', {
     onLibraryChanged: (callback) => ipcRenderer.on('library:changed', () => callback()),
     onLibraryProgress: (callback) => ipcRenderer.on('library:progress', (event, info) => callback(info)),
     onOnlineProgress: (callback) => ipcRenderer.on('online:progress', (event, info) => callback(info)),
+    onLyricsProgress: (callback) => ipcRenderer.on('lyrics:progress', (event, info) => callback(info)),
     onTransferProgress: (callback) => ipcRenderer.on('transfer:progress', (event, info) => callback(info))
 });

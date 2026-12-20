@@ -4,7 +4,7 @@
 
 **Локальный музыкальный плеер для Windows** — библиотека, онлайн-треки, умные плейлисты, статистика, редактор тегов и мини-плеер.
 
-[![Version](https://img.shields.io/badge/version-1.0.1-5b8cff?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.0.2-5b8cff?style=flat-square)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-MIT-22c55e?style=flat-square)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D6?style=flat-square)]()
 [![Electron](https://img.shields.io/badge/Electron-45-47848F?style=flat-square&logo=electron&logoColor=white)]()
@@ -13,7 +13,7 @@
 
 </div>
 
-TTOORRPlayer — настольный плеер для Windows, который держит всю музыку в одном окне: локальные файлы, онлайн-треки через `yt-dlp`, плейлисты и перенос библиотек из Spotify и Яндекс Музыки. Внутри — 10-полосный эквалайзер, кроссфейд, умные плейлисты по истории прослушиваний, статистика, встроенный редактор метаданных и поиск дубликатов. Интерфейс полностью локализован (RU/EN), поддерживает пять тем, прозрачность окна с размытием и отдельное окно мини-плеера.
+TTOORRPlayer — настольный плеер для Windows, который держит всю музыку в одном окне: локальные файлы, онлайн-треки через `yt-dlp`, плейлисты и перенос библиотек из Spotify и Яндекс Музыки. Внутри — 10-полосный эквалайзер, кроссфейд, поиск текстов песен (Яндекс Музыка → LRCLIB), умные плейлисты по истории прослушиваний, статистика, встроенный редактор метаданных и поиск дубликатов. Интерфейс полностью локализован (RU/EN), поддерживает семь тем (пять базовых и две новогодние со снегом), прозрачность окна с размытием и отдельное окно мини-плеера.
 
 ## Скриншоты
 
@@ -23,6 +23,8 @@ TTOORRPlayer — настольный плеер для Windows, который 
 | <img src="docs/screenshots/theme-light.png" width="100%"> Светлая тема | <img src="docs/screenshots/pinned-sidebar.png" width="100%"> Закреплённая боковая панель |
 | <img src="docs/screenshots/stats.png" width="100%"> Статистика прослушиваний | <img src="docs/screenshots/mini-player.png" width="100%"> Мини-плеер |
 
+Скриншоты показывают базовые темы и экраны 1.0.1; новогодние темы `newyear-dark` / `newyear-light`, снег и настройки снега доступны в приложении 1.0.2.
+
 ## Возможности
 
 ### Библиотека и плеер
@@ -31,11 +33,13 @@ TTOORRPlayer — настольный плеер для Windows, который 
 - Импорт и экспорт `.m3u` / `.m3u8` / `.pls`.
 - 10-полосный эквалайзер с пресетами, нормализация громкости (ReplayGain), визуализация спектра.
 - Настоящий кроссфейд на два аудиопотока (0–300 мс) с отдельным регулятором, плавные fade in/out, таймер сна с затуханием.
-- Медиа-клавиши, системный трей, уведомления о смене трека, prefetch следующего онлайн-трека.
+- **Тексты песен:** поиск через Яндекс Музыку и LRCLIB (synced > plain), пакетный поиск отсутствующих текстов, бейдж «Текст не анимирован» для plain, плавная подсветка активной строки с плашкой и автоскроллом.
+- Медиа-клавиши, системный трей, уведомления о смене трека, prefetch до трёх следующих онлайн-треков.
 
 ### Онлайн
-- Загрузка через встроенный `yt-dlp` — по ссылке из плейлиста или по названию трека.
+- Загрузка через встроенный `yt-dlp` — по ссылке из плейлиста или по названию трека, с прогрессом скачивания.
 - Кэширование с настраиваемым лимитом, оффлайн-режим, сохранение онлайн-трека в локальную библиотеку.
+- **Яндекс-превью:** 30-секундные превью при отсутствии полного доступа, бейдж «Превью», предупреждение и автозамена на полный трек; кэш `download-info` и fallback JSON → XML с cookies.
 - Мастер **«Из сервисов»**: Spotify (`YourLibrary.json`, JSON/CSV/TXT) и Яндекс Музыка (публичные плейлисты по ссылкам, вход в Яндекс ID, 320 kbps с Яндекс Плюсом).
 
 ### Умные плейлисты и статистика
@@ -57,9 +61,10 @@ TTOORRPlayer — настольный плеер для Windows, который 
 - Синхронизация с основным окном, тема и язык, показ при сворачивании, поведение при закрытии, `skipTaskbar`.
 
 ### Интерфейс и темы
-- 5 тем: Тёмная, Светлая, Графит, Монохром, Стекло; ч/б обложки в «Монохроме».
+- 7 тем: Тёмная, Светлая, Графит, Монохром, Стекло и две новогодние — `newyear-dark` / `newyear-light` (зелёно-красные акценты, золото только в мелких деталях, снег на фоне); ч/б обложки в «Монохроме».
+- **Снег в новогодних темах:** чекбокс «Снег», интенсивность 10–80 и прозрачность 0–100 в настройках; частицы разного размера, пауза при скрытом окне.
 - Собственный заголовок окна, прозрачность 0–100 % с режимами **Blur** и **Прозрачность**, скруглённые углы (DWM, Windows 11).
-- Автоскрываемая боковая панель с закреплением, компактный player-bar, контекстное меню трека.
+- Автоскрываемая боковая панель с закреплением, компактный player-bar, контекстное меню трека, читаемые карточки настроек и диалоги в newyear-темах (`--panel-solid` + blur 8px).
 
 ### Локализация
 - Полная локализация RU/EN: интерфейс, диалоги, тосты, мини-плеер, статистика и настройки.
@@ -67,7 +72,7 @@ TTOORRPlayer — настольный плеер для Windows, который 
 ## Установка
 
 ### Готовый установщик
-Скачайте `TTOORRPlayer-1.0.1-setup.exe` из раздела **[Releases](https://github.com/Shurixxs/TTOORRPlayer/releases/latest)**.
+Скачайте `TTOORRPlayer-1.0.2-setup.exe` из раздела **[Releases](https://github.com/Shurixxs/TTOORRPlayer/releases/latest)**.
 
 - Требования: Windows 10/11 x64; для онлайн-треков и импорта из сервисов нужен интернет.
 - Установщик не подписан сертификатом, поэтому SmartScreen может показать предупреждение — «Подробнее» → «Выполнить в любом случае».
@@ -85,7 +90,7 @@ npm start
 ```bash
 npm run check        # node --check по всем JS-файлам
 npm run pack         # распакованная сборка в dist/win-unpacked
-npm run dist         # установщик dist/TTOORRPlayer-1.0.1-setup.exe
+npm run dist         # установщик dist/TTOORRPlayer-1.0.2-setup.exe
 ```
 
 Для сборки нужны `vendor/yt-dlp.exe` и `vendor/win-blur-helper.exe` (размытие фона и скругление углов окна).
@@ -106,7 +111,7 @@ Invoke-WebRequest -Uri https://github.com/yt-dlp/yt-dlp/releases/latest/download
 | Слой | Технологии |
 |---|---|
 | Оболочка | Electron 45, `electron-builder` (NSIS x64) |
-| UI | HTML/CSS/vanilla JS, 5 тем, RU/EN |
+| UI | HTML/CSS/vanilla JS, 7 тем, RU/EN |
 | Аудио | Web Audio API (два потока, кроссфейд, EQ, анализатор, нормализация) |
 | База | `sql.js` (SQLite в памяти + файл `library.db`) |
 | Метаданные | `music-metadata` (чтение), `node-taglib-sharp` (запись тегов) |
@@ -117,14 +122,15 @@ Invoke-WebRequest -Uri https://github.com/yt-dlp/yt-dlp/releases/latest/download
 
 ```text
 src/
-  main/       main.js, database.js, metadata.js, online.js, transfer.js,
-              media-server.js, settings.js
+  main/       main.js, database.js, metadata.js, online.js, lyrics.js,
+              transfer.js, media-server.js, settings.js
   renderer/   index.html, styles.css, app.js, audio.js, i18n.js,
               mini.html, mini.js, mini.css, assets/
   preload.js  безопасный мост IPC (contextIsolation)
 build/        icon.png, win-blur-helper.cs, build-helper.ps1
 vendor/       yt-dlp.exe (не в git), win-blur-helper.exe
 docs/         screenshots/
+CHECKPOINT.md краткий чекпоинт для следующей сессии: состояние, правила, сборка
 ```
 
 ## Данные приложения
@@ -142,7 +148,7 @@ docs/         screenshots/
 
 - [Releases](https://github.com/Shurixxs/TTOORRPlayer/releases/latest)
 - [CHANGELOG](CHANGELOG.md)
-- [Release Notes 1.0.1](RELEASE_NOTES.md)
+- [Release Notes 1.0.2](RELEASE_NOTES.md)
 
 ## Лицензия
 

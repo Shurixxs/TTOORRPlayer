@@ -17,6 +17,7 @@ const { Settings } = require('./settings');
 const { MediaServer } = require('./media-server');
 const { OnlineService } = require('./online');
 const { TransferService } = require('./transfer');
+const { LyricsService } = require('./lyrics');
 const metadata = require('./metadata');
 
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
@@ -32,6 +33,8 @@ let settings = null;
 let mediaServer = null;
 let online = null;
 let transfer = null;
+let lyricsService = null;
+let lyricsJob = null;
 let dataDir = null;
 let coversDir = null;
 let cacheDir = null;
@@ -1066,6 +1069,33 @@ function registerIpc() {
 
     safeHandle('library:find-duplicates', () => ({ ok: true, groups: database.findDuplicates() }));
 
+    safeHandle('library:find-lyrics', async () => {
+        if (lyricsJob) {
+            throw new Error(localized('Поиск текстов уже выполняется', 'Lyrics search is already running'));
+        }
+        lyricsJob = { startedAt: Date.now() };
+        try {
+            const result = await lyricsService.findMissing((payload) => {
+                sendToRenderer('lyrics:progress', payload);
+            });
+            return { ok: true, ...result, tracks: database.getTracks() };
+        } finally {
+            lyricsJob = null;
+        }
+    });
+
+    safeHandle('library:find-lyrics-cancel', () => {
+        if (lyricsService) {
+            lyricsService.cancel();
+        }
+        return { ok: true };
+    });
+
+    safeHandle('library:find-lyrics-one', async (trackId) => {
+        const result = await lyricsService.findOne(trackId);
+        return { ok: true, ...result, tracks: database.getTracks() };
+    });
+
     safeHandle('library:choose-cover', async () => {
         const result = await dialog.showOpenDialog(mainWindow, {
             title: localized('Выбрать обложку', 'Choose cover'),
@@ -1541,6 +1571,10 @@ async function start() {
         settings,
         online,
         getLanguage: () => settings.getSettings().language,
+        getYandexCookies: () => getYandexCookies()
+    });
+    lyricsService = new LyricsService({
+        database,
         getYandexCookies: () => getYandexCookies()
     });
     if (ytdlpPath) {

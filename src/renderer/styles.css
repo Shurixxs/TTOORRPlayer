@@ -5038,3 +5038,348 @@ html[data-theme] .crossfade-input {
         justify-content: flex-start;
     }
 }
+
+/* --- Поиск текстов, бейдж превью, таймер сна в настройках ---------------- */
+
+.side-panel-header {
+    gap: 8px;
+}
+
+.lyrics-badge {
+    margin-left: auto;
+    font-weight: 500;
+}
+
+.badge.preview {
+    color: var(--danger);
+    background: var(--danger-hover);
+}
+
+.toast.warning {
+    border-color: var(--danger-border);
+    color: var(--danger);
+}
+
+.sleep-settings-card .sleep-options {
+    margin-bottom: 10px;
+}
+
+.sleep-settings-card .sleep-option.active {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.sleep-settings-card .sleep-custom {
+    margin-bottom: 8px;
+}
+
+.sleep-settings-card .sleep-custom .text-input {
+    width: 90px;
+    flex: none;
+}
+
+/* ==========================================================================
+   Новогодние темы, снег и анимация текста
+   Поздний override-слой: старые 5 тем и их анимации не затрагиваются.
+   ========================================================================== */
+
+html[data-theme="newyear-dark"] {
+    color-scheme: dark;
+    --bg: #0E1A2B;
+    --sidebar: #10211C;
+    --surface: #142338;
+    --surface-1: #142338;
+    --surface-2: #1A2C44;
+    --surface-3: #203650;
+    --border: rgba(143, 199, 232, 0.18);
+    --border-strong: rgba(143, 199, 232, 0.28);
+    --border-hover: rgba(143, 199, 232, 0.38);
+    --border-subtle: rgba(143, 199, 232, 0.10);
+    --text: #E8EEF7;
+    --text-strong: #FFFFFF;
+    --text-secondary: #B8C7DA;
+    --muted: #8FA3BC;
+    --muted-2: #7C91AC;
+    --accent: #3A9B6E;
+    --accent-strong: #2E7D5B;
+    --accent-hover: #4DB584;
+    --accent-soft: rgba(58, 155, 110, 0.16);
+    --on-accent: #0B1B14;
+    --selection: rgba(58, 155, 110, 0.26);
+    --liked: #E5484D;
+    --danger: #E5484D;
+    --danger-border: rgba(229, 72, 77, 0.45);
+    --danger-hover: rgba(229, 72, 77, 0.16);
+    --success: #2E7D5B;
+    --warning: #B91C1C;
+    --warning-soft: rgba(254, 226, 226, 0.94);
+    --shadow: rgba(0, 0, 0, 0.55);
+    --panel-side: rgba(16, 33, 28, 0.95);
+    --panel-main: rgba(14, 26, 43, 0.86);
+    --panel-bar: rgba(14, 26, 43, 0.90);
+    --panel-card: rgba(20, 35, 56, 0.88);
+    --panel-solid: rgba(16, 29, 47, 0.96);
+    --row-hover: rgba(143, 199, 232, 0.06);
+    --row-playing: rgba(58, 155, 110, 0.10);
+    --focus-ring: #3A9B6E;
+    --tooltip-bg: #1A2C44;
+    --tooltip-text: #E8EEF7;
+    --progress-start: #2E7D5B;
+    --progress-end: #E5484D;
+    --play-start: #2E7D5B;
+    --play-end: #256B4D;
+    --play-hover: #1F5A40;
+    --newyear-gold: #F2C14E;
+    --app-bg:
+        radial-gradient(900px 560px at 15% -10%, rgba(143, 199, 232, 0.10), transparent 60%),
+        #0E1A2B;
+}
+
+html[data-theme="newyear-light"] {
+    color-scheme: light;
+    --bg: #F4F7FB;
+    --sidebar: #FFFFFF;
+    --surface: #FFFFFF;
+    --surface-1: #FFFFFF;
+    --surface-2: #EAF1F8;
+    --surface-3: #DDE8F2;
+    --border: rgba(58, 124, 165, 0.18);
+    --border-strong: rgba(58, 124, 165, 0.28);
+    --border-hover: rgba(58, 124, 165, 0.38);
+    --border-subtle: rgba(58, 124, 165, 0.10);
+    --text: #1A2A3A;
+    --text-strong: #102033;
+    --text-secondary: #4A5F7A;
+    --muted: #6B7F96;
+    --muted-2: #7E90A6;
+    --accent: #2E7D5B;
+    --accent-strong: #256B4D;
+    --accent-hover: #276749;
+    --accent-soft: rgba(46, 125, 91, 0.14);
+    --on-accent: #FFFFFF;
+    --selection: rgba(46, 125, 91, 0.20);
+    --liked: #C62828;
+    --danger: #B91C1C;
+    --danger-border: rgba(185, 28, 28, 0.38);
+    --danger-hover: rgba(185, 28, 28, 0.10);
+    --success: #2E7D5B;
+    --warning: #E5484D;
+    --warning-soft: rgba(229, 72, 77, 0.10);
+    --shadow: rgba(26, 42, 58, 0.18);
+    --panel-side: rgba(255, 255, 255, 0.95);
+    --panel-main: rgba(244, 247, 251, 0.86);
+    --panel-bar: rgba(255, 255, 255, 0.88);
+    --panel-card: rgba(255, 255, 255, 0.88);
+    --panel-solid: rgba(255, 255, 255, 0.96);
+    --row-hover: rgba(58, 124, 165, 0.06);
+    --row-playing: rgba(46, 125, 91, 0.10);
+    --focus-ring: #2E7D5B;
+    --tooltip-bg: #1A2A3A;
+    --tooltip-text: #F8FAFC;
+    --progress-start: #2E7D5B;
+    --progress-end: #C62828;
+    --play-start: #2E7D5B;
+    --play-end: #256B4D;
+    --play-hover: #1F5A40;
+    --newyear-gold: #C99A2E;
+    --app-bg:
+        radial-gradient(900px 560px at 15% -10%, rgba(58, 124, 165, 0.09), transparent 60%),
+        #F4F7FB;
+}
+
+html[data-theme="newyear-dark"] .app,
+html[data-theme="newyear-light"] .app {
+    z-index: 2;
+    background: transparent;
+}
+
+html[data-theme="newyear-dark"] .sidebar,
+html[data-theme="newyear-light"] .sidebar {
+    background: var(--panel-side);
+}
+
+html[data-theme="newyear-dark"] .settings-card,
+html[data-theme="newyear-light"] .settings-card,
+html[data-theme="newyear-dark"] .modal,
+html[data-theme="newyear-light"] .modal,
+html[data-theme="newyear-dark"] .dialog,
+html[data-theme="newyear-light"] .dialog {
+    background: var(--panel-solid);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+}
+
+html[data-theme="newyear-dark"] .side-panel,
+html[data-theme="newyear-light"] .side-panel {
+    background: var(--panel-solid);
+}
+
+.snow-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+html[data-theme="newyear-dark"] .nav-item.active,
+html[data-theme="newyear-light"] .nav-item.active {
+    padding-right: 22px;
+    box-shadow: inset 3px 0 0 var(--accent);
+}
+
+html[data-theme="newyear-dark"] .nav-item.active::after,
+html[data-theme="newyear-light"] .nav-item.active::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    right: 10px;
+    width: 5px;
+    height: 5px;
+    margin-top: -2.5px;
+    border-radius: 50%;
+    background: var(--newyear-gold);
+    pointer-events: none;
+}
+
+html[data-theme="newyear-dark"] .play-btn,
+html[data-theme="newyear-light"] .play-btn {
+    position: relative;
+    border: 1px solid var(--accent);
+    color: #FFFFFF;
+}
+
+html[data-theme="newyear-dark"] .play-btn:hover,
+html[data-theme="newyear-light"] .play-btn:hover {
+    background: linear-gradient(135deg, var(--play-start), var(--play-hover));
+}
+
+html[data-theme="newyear-dark"] .play-btn::before,
+html[data-theme="newyear-light"] .play-btn::before {
+    content: "";
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--newyear-gold);
+    pointer-events: none;
+}
+
+html[data-theme="newyear-dark"] .badge.preview,
+html[data-theme="newyear-light"] .badge.preview {
+    color: var(--warning);
+    background: var(--warning-soft);
+}
+
+.theme-preview.newyear-dark {
+    background:
+        radial-gradient(circle at 78% 18%, rgba(229, 72, 77, 0.30), transparent 42%),
+        radial-gradient(circle at 18% 82%, rgba(58, 155, 110, 0.28), transparent 46%),
+        linear-gradient(135deg, #0E1A2B, #142338);
+    --preview-accent: #3A9B6E;
+    --preview-text: #E8EEF7;
+}
+
+.theme-preview.newyear-light {
+    background:
+        radial-gradient(circle at 78% 18%, rgba(198, 40, 40, 0.20), transparent 42%),
+        radial-gradient(circle at 18% 82%, rgba(46, 125, 91, 0.18), transparent 46%),
+        linear-gradient(135deg, #FFFFFF, #EAF1F8);
+    --preview-accent: #2E7D5B;
+    --preview-text: #1A2A3A;
+}
+
+.snow-opacity-range {
+    width: 180px;
+    flex: none;
+}
+
+.lyrics-body {
+    position: relative;
+}
+
+.lyrics-highlight {
+    position: absolute;
+    top: 0;
+    left: 12px;
+    right: 12px;
+    z-index: 0;
+    height: var(--lyrics-highlight-h, 0px);
+    border-radius: 5px;
+    background: var(--accent-soft);
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(var(--lyrics-highlight-y, 0px));
+    transition:
+        transform 280ms var(--ease-out),
+        height 280ms var(--ease-out),
+        opacity 180ms var(--ease-out);
+}
+
+.lyrics-highlight.visible {
+    opacity: 1;
+}
+
+.lyrics-highlight.no-transition {
+    transition: none;
+}
+
+.lyric-line {
+    position: relative;
+    z-index: 1;
+    opacity: 0.74;
+    transition:
+        background-color 260ms var(--ease-out),
+        color 260ms var(--ease-out),
+        opacity 260ms var(--ease-out),
+        border-color 260ms var(--ease-out),
+        box-shadow 260ms var(--ease-out),
+        text-shadow 260ms var(--ease-out),
+        transform 260ms var(--ease-out);
+}
+
+.lyric-line.passed {
+    opacity: 0.56;
+}
+
+.lyric-line.near {
+    opacity: 0.84;
+}
+
+.lyric-line.active {
+    opacity: 1;
+    background: transparent;
+    font-weight: 400;
+    color: var(--text-strong);
+    text-shadow: 0.35px 0 0 currentColor, -0.35px 0 0 currentColor;
+}
+
+.lyrics-body.lyrics-enter .lyric-line {
+    animation: lyric-in 200ms var(--ease-out) backwards;
+}
+
+.lyrics-body.lyrics-enter .lyric-line:nth-child(2) { animation-delay: 35ms; }
+.lyrics-body.lyrics-enter .lyric-line:nth-child(3) { animation-delay: 70ms; }
+.lyrics-body.lyrics-enter .lyric-line:nth-child(4) { animation-delay: 105ms; }
+.lyrics-body.lyrics-enter .lyric-line:nth-child(5) { animation-delay: 140ms; }
+.lyrics-body.lyrics-enter .lyric-line:nth-child(6) { animation-delay: 175ms; }
+.lyrics-body.lyrics-enter .lyric-line:nth-child(7) { animation-delay: 210ms; }
+.lyrics-body.lyrics-enter .lyric-line:nth-child(8) { animation-delay: 245ms; }
+.lyrics-body.lyrics-enter .lyric-line:nth-child(9) { animation-delay: 280ms; }
+.lyrics-body.lyrics-enter .lyric-line:nth-child(10) { animation-delay: 315ms; }
+
+@keyframes lyric-in {
+    from {
+        opacity: 0;
+        translate: 0 6px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .lyrics-body.lyrics-enter .lyric-line {
+        animation: none;
+    }
+}

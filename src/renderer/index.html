@@ -31,6 +31,7 @@
     <symbol id="i-volume" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4z M15.54 8.46a5 5 0 0 1 0 7.07 M19.07 4.93a10 10 0 0 1 0 14.14"/></symbol>
     <symbol id="i-volume-x" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4z M22 9l-6 6 M16 9l6 6"/></symbol>
     <symbol id="i-text" viewBox="0 0 24 24"><path d="M4 6h16 M4 12h16 M4 18h10"/></symbol>
+    <symbol id="i-lyrics-search" viewBox="0 0 24 24"><path d="M4 6h11 M4 11h8 M4 16h6 M13.5 12a4.5 4.5 0 1 0 9 0 4.5 4.5 0 1 0-9 0 M18.7 15.2L22 18.5"/></symbol>
     <symbol id="i-visualizer" viewBox="0 0 24 24"><path d="M4 20V10 M9 20V4 M14 20v-8 M19 20V7"/></symbol>
     <symbol id="i-equalizer" viewBox="0 0 24 24"><path d="M4 21v-7 M4 10V3 M12 21v-9 M12 8V3 M20 21v-5 M20 12V3 M1 14h6 M9 8h6 M17 16h6"/></symbol>
     <symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M12 6v6l4 2"/></symbol>
@@ -150,9 +151,12 @@
     <aside id="lyrics-panel" class="side-panel" hidden>
         <div class="side-panel-header">
             <span data-i18n="lyrics.title">Текст песни</span>
+            <span id="lyrics-badge" class="badge warn lyrics-badge" hidden data-i18n="lyrics.notSynced">Текст не анимирован</span>
             <button class="icon-btn small" id="lyrics-close-btn" title="Закрыть"><svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg></button>
         </div>
-        <div id="lyrics-body" class="lyrics-body"></div>
+        <div id="lyrics-body" class="lyrics-body">
+            <div id="lyrics-highlight" class="lyrics-highlight" aria-hidden="true"></div>
+        </div>
     </aside>
 
     <aside id="queue-panel" class="side-panel" hidden>
@@ -198,7 +202,7 @@
             <span class="player-divider" aria-hidden="true"></span>
             <button id="visualizer-btn" class="icon-btn" data-i18n-title="player.visualization" title="Визуализация"><svg class="icon" aria-hidden="true"><use href="#i-visualizer"></use></svg></button>
             <button id="eq-btn" class="icon-btn" data-i18n-title="player.equalizer" title="Эквалайзер"><svg class="icon" aria-hidden="true"><use href="#i-equalizer"></use></svg></button>
-            <button id="sleep-btn" class="icon-btn sleep-btn" data-i18n-title="player.sleep" title="Таймер сна"><svg class="icon" aria-hidden="true"><use href="#i-clock"></use></svg><span id="sleep-badge" class="sleep-badge" hidden></span></button>
+            <button id="find-lyrics-btn" class="icon-btn" data-i18n-title="player.findLyrics" title="Найти текст"><svg class="icon" aria-hidden="true"><use href="#i-lyrics-search"></use></svg></button>
             <button id="mini-btn" class="icon-btn" data-i18n-title="nav.mini" title="Мини-плеер" hidden><svg class="icon" aria-hidden="true"><use href="#i-mini"></use></svg></button>
             <span class="player-divider" aria-hidden="true"></span>
             <button id="mute-btn" class="icon-btn" data-i18n-title="player.mute" title="Без звука"><svg class="icon" aria-hidden="true"><use href="#i-volume"></use></svg></button>
@@ -383,29 +387,6 @@
             <button id="eq-reset" class="btn" type="button" data-i18n="eq.reset">Сбросить</button>
             <button id="eq-save" class="btn" type="button" data-i18n="eq.savePreset">Сохранить свой пресет</button>
             <button id="eq-close" class="btn primary" type="submit" data-i18n="common.close">Закрыть</button>
-        </div>
-    </form>
-</dialog>
-
-<dialog id="sleep-dialog" class="dialog">
-    <form id="sleep-form" class="dialog-form" method="dialog">
-        <h2 class="dialog-title" data-i18n="sleep.title">Таймер сна</h2>
-        <div class="sleep-options">
-            <button type="button" class="btn sleep-option" data-minutes="15">15</button>
-            <button type="button" class="btn sleep-option" data-minutes="30">30</button>
-            <button type="button" class="btn sleep-option" data-minutes="45">45</button>
-            <button type="button" class="btn sleep-option" data-minutes="60">60</button>
-            <button type="button" class="btn sleep-option" data-minutes="90">90</button>
-        </div>
-        <div class="sleep-custom">
-            <label class="field-label" for="sleep-minutes" data-i18n="sleep.custom">Своё значение</label>
-            <input id="sleep-minutes" class="text-input" type="number" min="1" max="600" value="30">
-            <button id="sleep-start" class="btn primary" type="button" data-i18n="sleep.set">Запустить</button>
-            <button id="sleep-stop" class="btn" type="button" data-i18n="sleep.stop">Остановить</button>
-        </div>
-        <div id="sleep-status" class="muted"></div>
-        <div class="dialog-actions">
-            <button class="btn" type="submit" data-i18n="common.close">Закрыть</button>
         </div>
     </form>
 </dialog>

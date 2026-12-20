@@ -22,7 +22,12 @@
     const themeDialog = $('theme-dialog');
     const themeGrid = $('theme-grid');
     const themeCloseBtn = $('theme-close');
-    const THEMES = ['dark', 'light', 'graphite', 'mono', 'glass'];
+    const THEMES = ['dark', 'light', 'graphite', 'mono', 'glass', 'newyear-dark', 'newyear-light'];
+    const NEWYEAR_THEMES = ['newyear-dark', 'newyear-light'];
+    const THEME_I18N_KEYS = {
+        'newyear-dark': 'theme.newyearDark',
+        'newyear-light': 'theme.newyearLight'
+    };
     const dropOverlay = $('drop-overlay');
     const dropText = $('drop-text');
     const toastEl = $('toast');
@@ -43,8 +48,7 @@
     const lyricsBtn = $('lyrics-btn');
     const visualizerBtn = $('visualizer-btn');
     const eqBtn = $('eq-btn');
-    const sleepBtn = $('sleep-btn');
-    const sleepBadge = $('sleep-badge');
+    const findLyricsBtn = $('find-lyrics-btn');
     const queueBtn = $('queue-btn');
     const muteBtn = $('mute-btn');
     const volumeBar = $('volume-bar');
@@ -52,6 +56,8 @@
     const visualizerCanvas = $('visualizer');
     const lyricsPanel = $('lyrics-panel');
     const lyricsBody = $('lyrics-body');
+    const lyricsHighlight = $('lyrics-highlight');
+    const lyricsBadge = $('lyrics-badge');
     const queuePanel = $('queue-panel');
     const queueBody = $('queue-body');
 
@@ -117,11 +123,6 @@
     const eqResetBtn = $('eq-reset');
     const eqSaveBtn = $('eq-save');
 
-    const sleepDialog = $('sleep-dialog');
-    const sleepMinutesInput = $('sleep-minutes');
-    const sleepStartBtn = $('sleep-start');
-    const sleepStopBtn = $('sleep-stop');
-    const sleepStatusEl = $('sleep-status');
 
     const trackMenuDialog = $('track-menu-dialog');
     const trackMenuTitle = $('track-menu-title');
@@ -215,11 +216,17 @@
         playing: false,
         activeSidePanel: null,
         lyrics: { synced: false, lines: [], activeIndex: -1 },
+        lyricsRenderKey: '',
+        lyricsHighlightPlaced: false,
+        previewWarnTrackId: null,
+        lyricsSearch: { running: false, processed: 0, total: 0, found: 0, notFound: 0, cancelRequested: false },
+        lyricsLookupBusy: false,
         sleepEndsAt: 0,
         sleepInterval: null,
         sleepOriginalVolume: null,
         sleepFadeStarted: false,
-        prefetchingId: null,
+        sleepMinutes: 30,
+        prefetchingIds: new Set(),
         crossfading: false,
         loadToken: 0,
         suppressLoadError: false,
@@ -250,6 +257,51 @@
     };
 
     // --- Вспомогательные функции -------------------------------------------
+
+    function themeLabelKey(theme) {
+        return THEME_I18N_KEYS[theme] || ('theme.' + theme);
+    }
+
+    function isNewyearTheme(theme) {
+        return NEWYEAR_THEMES.includes(theme);
+    }
+
+    function sanitizeSnowEnabled(value) {
+        if (typeof value === 'boolean') {
+            return value;
+        }
+        if (value === 1 || value === '1' || value === 'true') {
+            return true;
+        }
+        if (value === 0 || value === '0' || value === 'false') {
+            return false;
+        }
+        return true;
+    }
+
+    function sanitizeSnowOpacity(value) {
+        if (value === null || value === undefined || typeof value === 'boolean'
+                || (typeof value === 'string' && value.trim() === '')) {
+            return 70;
+        }
+        const number = Number(value);
+        if (!Number.isFinite(number)) {
+            return 70;
+        }
+        return Math.max(0, Math.min(100, Math.round(number)));
+    }
+
+    function sanitizeSnowIntensity(value) {
+        if (value === null || value === undefined || typeof value === 'boolean'
+                || (typeof value === 'string' && value.trim() === '')) {
+            return 30;
+        }
+        const number = Number(value);
+        if (!Number.isFinite(number)) {
+            return 30;
+        }
+        return Math.max(10, Math.min(80, Math.round(number)));
+    }
 
     function t(key, params = {}) {
         const language = state.settings.language === 'en' ? 'en' : 'ru';
@@ -308,14 +360,18 @@
         return svg;
     }
 
-    function showToast(message, isError = false) {
+    function showToast(message, type = false) {
         toastEl.textContent = message;
-        toastEl.classList.toggle('error', Boolean(isError));
+        const kind = type === true || type === 'error'
+            ? 'error'
+            : (type === 'warning' ? 'warning' : '');
+        toastEl.classList.toggle('error', kind === 'error');
+        toastEl.classList.toggle('warning', kind === 'warning');
         toastEl.hidden = false;
         clearTimeout(showToast.timer);
         showToast.timer = setTimeout(() => {
             toastEl.hidden = true;
-        }, 3200);
+        }, kind === 'warning' ? 4500 : 3200);
     }
 
     async function call(promise) {
@@ -369,6 +425,20 @@
 
     function getTrackById(id) {
         return state.tracks.find((track) => track.id === id) || null;
+    }
+
+    function isYandexTrackUrl(value) {
+        try {
+            const parsed = new URL(String(value || '').trim());
+            const host = parsed.hostname.toLowerCase();
+            if (!/^music\.yandex\.(ru|com|kz|ua|by|uz)$/i.test(host)
+                    && !/^yandex\.(ru|com|kz|ua|by|uz)$/i.test(host)) {
+                return false;
+            }
+            return /^\/(?:music\/)?album\/\d+\/track\/\d+/i.test(parsed.pathname);
+        } catch (error) {
+            return false;
+        }
     }
 
     function trackArtistText(track) {
@@ -433,6 +503,7 @@
         if (themeGrid) {
             renderThemeGrid();
         }
+        updateSnowForTheme(theme);
     }
 
     function applyWindowAppearance() {
@@ -442,6 +513,223 @@
         document.documentElement.style.setProperty('--win-alpha', String(opacity / 100));
         document.documentElement.classList.toggle('window-transparent', opacity < 100);
         document.documentElement.classList.toggle('window-blur', blurred);
+    }
+
+    // --- Новогодний снег (фон под панелями) --------------------------------
+
+    const SNOW_PALETTES = {
+        'newyear-dark': ['#FFFFFF', '#EAF4FF', '#C7E4F7'],
+        'newyear-light': ['#7FB0D0', '#A9CDE3', '#5C97BC']
+    };
+
+    let snowCanvas = null;
+    let snowCtx = null;
+    let snowParticles = [];
+    let snowRafId = null;
+    let snowLastTime = 0;
+    let snowWidth = 0;
+    let snowHeight = 0;
+    let snowEnabled = true;
+    let snowIntensity = 30;
+    let snowOpacity = 0.7;
+
+    function currentTheme() {
+        return document.documentElement.dataset.theme;
+    }
+
+    function readSnowSettings() {
+        snowEnabled = sanitizeSnowEnabled(state.settings.snowEnabled);
+        snowIntensity = sanitizeSnowIntensity(state.settings.snowIntensity);
+        snowOpacity = sanitizeSnowOpacity(state.settings.snowOpacity) / 100;
+    }
+
+    function shouldSnowRun() {
+        return isNewyearTheme(currentTheme())
+            && snowEnabled
+            && snowIntensity > 0
+            && snowOpacity > 0;
+    }
+
+    function pauseSnow() {
+        if (snowRafId !== null) {
+            cancelAnimationFrame(snowRafId);
+            snowRafId = null;
+        }
+        if (snowCtx && snowCanvas) {
+            snowCtx.clearRect(0, 0, snowWidth, snowHeight);
+        }
+    }
+
+    function syncSnowSettings() {
+        readSnowSettings();
+        const theme = currentTheme();
+        if (!isNewyearTheme(theme)) {
+            stopSnow();
+            return;
+        }
+        if (!shouldSnowRun()) {
+            if (snowCanvas) {
+                pauseSnow();
+            }
+            return;
+        }
+        if (!snowCanvas || !snowCtx) {
+            createSnowCanvas(theme);
+        } else if (snowParticles.length !== snowIntensity) {
+            initSnowParticles(theme);
+        }
+        if (!document.hidden) {
+            startSnowLoop();
+        }
+    }
+
+    function resizeSnow() {
+        if (!snowCanvas || !snowCtx) {
+            return;
+        }
+        snowWidth = Math.max(1, window.innerWidth);
+        snowHeight = Math.max(1, window.innerHeight);
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        snowCanvas.width = Math.max(1, Math.round(snowWidth * dpr));
+        snowCanvas.height = Math.max(1, Math.round(snowHeight * dpr));
+        snowCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        for (const particle of snowParticles) {
+            particle.x = ((particle.x % snowWidth) + snowWidth) % snowWidth;
+            particle.y = ((particle.y % snowHeight) + snowHeight) % snowHeight;
+        }
+    }
+
+    function tintSnowParticles(theme) {
+        const palette = SNOW_PALETTES[theme] || SNOW_PALETTES['newyear-dark'];
+        const isDark = theme !== 'newyear-light';
+        for (const particle of snowParticles) {
+            particle.color = palette[Math.floor(Math.random() * palette.length)];
+            particle.alpha = isDark
+                ? 0.62 + Math.random() * 0.28
+                : 0.46 + Math.random() * 0.34;
+        }
+    }
+
+    function initSnowParticles(theme) {
+        const count = Math.max(10, Math.min(80, snowIntensity));
+        snowParticles = [];
+        for (let index = 0; index < count; index += 1) {
+            snowParticles.push({
+                x: Math.random() * snowWidth,
+                y: Math.random() * snowHeight,
+                radius: 1 + Math.random() * 2.5,
+                speed: 14 + Math.random() * 36,
+                drift: 8 + Math.random() * 24,
+                phase: Math.random() * Math.PI * 2,
+                twinkle: 0.5 + Math.random() * 0.9,
+                alpha: 0.5,
+                color: '#FFFFFF'
+            });
+        }
+        tintSnowParticles(theme);
+    }
+
+    function createSnowCanvas(theme) {
+        snowCanvas = document.createElement('canvas');
+        snowCanvas.id = 'snow-layer';
+        snowCanvas.className = 'snow-layer';
+        snowCanvas.setAttribute('aria-hidden', 'true');
+        document.body.prepend(snowCanvas);
+        snowCtx = snowCanvas.getContext('2d');
+        resizeSnow();
+        initSnowParticles(theme);
+        window.addEventListener('resize', resizeSnow);
+    }
+
+    function stopSnow() {
+        if (snowRafId !== null) {
+            cancelAnimationFrame(snowRafId);
+            snowRafId = null;
+        }
+        window.removeEventListener('resize', resizeSnow);
+        if (snowCanvas) {
+            snowCanvas.remove();
+        }
+        snowCanvas = null;
+        snowCtx = null;
+        snowParticles = [];
+        snowLastTime = 0;
+    }
+
+    function drawSnow(now) {
+        snowRafId = null;
+        if (!snowCanvas || !snowCtx || document.hidden || !shouldSnowRun()) {
+            return;
+        }
+        const dt = snowLastTime ? Math.min(0.05, (now - snowLastTime) / 1000) : 0.016;
+        snowLastTime = now;
+        snowCtx.clearRect(0, 0, snowWidth, snowHeight);
+        if (snowOpacity > 0.001) {
+            const time = now / 1000;
+            for (const particle of snowParticles) {
+                particle.y += particle.speed * dt;
+                if (particle.y - particle.radius > snowHeight) {
+                    particle.y = -particle.radius;
+                    particle.x = Math.random() * snowWidth;
+                }
+                const x = particle.x + Math.sin(time * particle.twinkle + particle.phase) * particle.drift;
+                snowCtx.globalAlpha = particle.alpha * snowOpacity;
+                snowCtx.fillStyle = particle.color;
+                snowCtx.beginPath();
+                snowCtx.arc(x, particle.y, particle.radius, 0, Math.PI * 2);
+                snowCtx.fill();
+            }
+            snowCtx.globalAlpha = 1;
+        }
+        snowRafId = requestAnimationFrame(drawSnow);
+    }
+
+    function startSnowLoop() {
+        if (snowRafId !== null || !snowCanvas || !snowCtx || document.hidden
+                || !shouldSnowRun()) {
+            return;
+        }
+        snowLastTime = 0;
+        snowRafId = requestAnimationFrame(drawSnow);
+    }
+
+    function updateSnowForTheme(theme) {
+        if (!isNewyearTheme(theme)) {
+            stopSnow();
+            return;
+        }
+        readSnowSettings();
+        if (!shouldSnowRun()) {
+            if (snowCanvas) {
+                pauseSnow();
+            }
+            return;
+        }
+        if (!snowCanvas || !snowCtx) {
+            createSnowCanvas(theme);
+        } else {
+            tintSnowParticles(theme);
+            if (snowParticles.length !== snowIntensity) {
+                initSnowParticles(theme);
+            }
+        }
+        if (!document.hidden) {
+            startSnowLoop();
+        }
+    }
+
+    function handleVisibilityChange() {
+        if (document.hidden) {
+            if (snowRafId !== null) {
+                cancelAnimationFrame(snowRafId);
+                snowRafId = null;
+            }
+            return;
+        }
+        const theme = currentTheme();
+        if (isNewyearTheme(theme)) {
+            updateSnowForTheme(theme);
+        }
     }
 
     let sidebarCloseTimer = null;
@@ -547,15 +835,17 @@
         const current = THEMES.includes(state.settings.theme) ? state.settings.theme : 'dark';
         for (const theme of THEMES) {
             const active = current === theme;
+            const label = t(themeLabelKey(theme));
             themeGrid.append(h('button', {
                 type: 'button',
                 class: 'theme-card' + (active ? ' active' : ''),
-                title: t('theme.' + theme),
+                title: label,
                 'aria-pressed': String(active),
+                dataset: { theme },
                 onclick: () => selectTheme(theme)
             },
-                h('div', { class: 'theme-preview ' + theme }),
-                h('span', { class: 'theme-name', text: t('theme.' + theme) + (active ? ' ✓' : '') })
+                h('div', { class: 'theme-preview ' + theme, dataset: { theme } }),
+                h('span', { class: 'theme-name', text: label + (active ? ' ✓' : '') })
             ));
         }
     }
@@ -968,6 +1258,9 @@
         state.searchQuery = '';
         searchInput.value = '';
         updateNavActive();
+        if (view.type === 'settings') {
+            refreshYandexAccount();
+        }
         if (view.type === 'playlist') {
             loadPlaylistTracks(view.id).then(renderCurrentView);
         } else if (view.type === 'smart') {
@@ -1641,6 +1934,9 @@
             } else {
                 badges.append(h('span', { class: 'badge warn', text: t('badge.notCached') }));
             }
+            if (track.preview) {
+                badges.append(h('span', { class: 'badge preview', text: t('badge.preview') }));
+            }
         }
         const title = h('span', {
             class: 'track-row-title',
@@ -1771,12 +2067,74 @@
                         onchange: (event) => selectTheme(event.target.value)
                     }, ...THEMES.map((theme) => h('option', {
                         value: theme,
-                        text: t('theme.' + theme)
+                        text: t(themeLabelKey(theme))
                     })));
                     select.value = THEMES.includes(settings.theme) ? settings.theme : 'dark';
                     return select;
                 })()
             ),
+            ...(isNewyearTheme(settings.theme) ? [
+                h('div', { class: 'setting-row snow-enabled-row' },
+                    checkboxSetting(t('settings.snowEnabled'), sanitizeSnowEnabled(settings.snowEnabled), (checked) => {
+                        state.settings.snowEnabled = checked;
+                        syncSnowSettings();
+                        updateSettings({ snowEnabled: checked });
+                    })
+                ),
+                h('div', { class: 'setting-hint snow-enabled-hint', text: t('settings.snowEnabledHint') }),
+                h('div', { class: 'setting-row snow-intensity-row' },
+                    h('span', { class: 'field-label', text: t('settings.snowIntensity') }),
+                    (() => {
+                        const value = sanitizeSnowIntensity(settings.snowIntensity);
+                        const output = h('span', { class: 'setting-value', text: String(value) });
+                        const input = h('input', {
+                            class: 'range snow-intensity-range',
+                            type: 'range',
+                            min: '10',
+                            max: '80',
+                            step: '5',
+                            value: String(value),
+                            oninput: (event) => {
+                                const next = sanitizeSnowIntensity(event.target.value);
+                                output.textContent = String(next);
+                                state.settings.snowIntensity = next;
+                                syncSnowSettings();
+                            },
+                            onchange: (event) => updateSettings({
+                                snowIntensity: sanitizeSnowIntensity(event.target.value)
+                            })
+                        });
+                        return h('div', { class: 'slider-wrap' }, input, output);
+                    })()
+                ),
+                h('div', { class: 'setting-hint snow-intensity-hint', text: t('settings.snowIntensityHint') }),
+                h('div', { class: 'setting-row snow-opacity-row' },
+                    h('span', { class: 'field-label', text: t('settings.snowOpacity') }),
+                    (() => {
+                        const value = sanitizeSnowOpacity(settings.snowOpacity);
+                        const output = h('span', { class: 'setting-value', text: value + '%' });
+                        const input = h('input', {
+                            class: 'range snow-opacity-range',
+                            type: 'range',
+                            min: '0',
+                            max: '100',
+                            step: '5',
+                            value: String(value),
+                            oninput: (event) => {
+                                const next = sanitizeSnowOpacity(event.target.value);
+                                output.textContent = next + '%';
+                                state.settings.snowOpacity = next;
+                                syncSnowSettings();
+                            },
+                            onchange: (event) => updateSettings({
+                                snowOpacity: sanitizeSnowOpacity(event.target.value)
+                            })
+                        });
+                        return h('div', { class: 'slider-wrap' }, input, output);
+                    })()
+                ),
+                h('div', { class: 'setting-hint snow-opacity-hint', text: t('settings.snowOpacityHint') })
+            ] : []),
             h('div', { class: 'setting-row' },
                 h('span', { class: 'field-label', text: t('settings.language') }),
                 (() => {
@@ -1881,6 +2239,7 @@
                 ));
             }
         }
+        const lyricsSearch = state.lyricsSearch;
         const library = h('div', { class: 'settings-card' },
             h('h3', { text: t('settings.library') }),
             h('div', { class: 'field-label', text: t('settings.folders') }),
@@ -1897,8 +2256,28 @@
                 h('button', {
                     class: 'btn small-btn',
                     onclick: () => openView({ type: 'duplicates' })
-                }, icon('duplicates'), t('duplicates.find'))
-            )
+                }, icon('duplicates'), t('duplicates.find')),
+                h('button', {
+                    class: 'btn small-btn' + (lyricsSearch.running ? ' danger' : ''),
+                    onclick: () => {
+                        if (state.lyricsSearch.running) {
+                            cancelMissingLyricsSearch();
+                        } else {
+                            findMissingLyrics();
+                        }
+                    }
+                }, icon('lyrics-search'), lyricsSearch.running ? t('settings.stopLyricsSearch') : t('settings.findLyrics'))
+            ),
+            lyricsSearch.running
+                ? h('div', {
+                    class: 'muted',
+                    id: 'lyrics-search-status',
+                    text: t('lyrics.searchProgress', {
+                        done: lyricsSearch.processed,
+                        total: lyricsSearch.total
+                    })
+                })
+                : null
         );
         nodes.push(library);
 
@@ -1986,6 +2365,35 @@
         );
         nodes.push(online);
 
+        const yandexCard = h('div', { class: 'settings-card yandex-settings-card' },
+            h('h3', { text: t('settings.yandex') }),
+            h('div', {
+                class: 'muted',
+                id: 'settings-yandex-status',
+                text: yandexSettingsStatusText()
+            }),
+            h('div', { class: 'settings-buttons' },
+                h('button', {
+                    id: 'settings-yandex-login-btn',
+                    class: 'btn small-btn',
+                    type: 'button',
+                    hidden: yandexAccountLoggedIn || yandexAccountBusy,
+                    disabled: yandexAccountBusy,
+                    onclick: () => connectYandexAccount()
+                }, icon('user'), t('transfer.yandexLogin')),
+                h('button', {
+                    id: 'settings-yandex-logout-btn',
+                    class: 'btn small-btn',
+                    type: 'button',
+                    hidden: !yandexAccountLoggedIn || yandexAccountBusy,
+                    disabled: yandexAccountBusy,
+                    onclick: () => disconnectYandexAccount()
+                }, icon('close'), t('transfer.yandexLogout'))
+            ),
+            h('div', { class: 'setting-hint', text: t('settings.yandexHint') })
+        );
+        nodes.push(yandexCard);
+
         const audioCard = h('div', { class: 'settings-card' },
             h('h3', { text: t('settings.audio') }),
             h('div', { class: 'setting-row' },
@@ -2061,6 +2469,63 @@
         );
         nodes.push(audioCard);
 
+        const sleepMinutesValue = Math.max(1, Math.min(600, Number(state.sleepMinutes) || 30));
+        const sleepStatusText = state.sleepEndsAt
+            ? t('sleep.active', { time: formatSleepRemaining() })
+            : t('sleep.off');
+        const sleepCard = h('div', { class: 'settings-card sleep-settings-card' },
+            h('h3', { text: t('sleep.title') }),
+            h('div', { class: 'sleep-options' },
+                ...[15, 30, 45, 60, 90].map((minutes) => h('button', {
+                    type: 'button',
+                    class: 'btn sleep-option' + (state.sleepEndsAt && Number(state.sleepMinutes) === minutes ? ' active' : ''),
+                    dataset: { minutes: String(minutes) },
+                    text: String(minutes),
+                    onclick: () => {
+                        const input = $('sleep-minutes-settings');
+                        if (input) {
+                            input.value = String(minutes);
+                        }
+                        startSleepTimer(minutes);
+                    }
+                }))
+            ),
+            h('div', { class: 'sleep-custom' },
+                h('label', { class: 'field-label', for: 'sleep-minutes-settings', text: t('sleep.custom') }),
+                h('input', {
+                    id: 'sleep-minutes-settings',
+                    class: 'text-input',
+                    type: 'number',
+                    min: '1',
+                    max: '600',
+                    value: String(sleepMinutesValue)
+                }),
+                h('button', {
+                    class: 'btn primary',
+                    type: 'button',
+                    text: t('sleep.set'),
+                    onclick: () => {
+                        const input = $('sleep-minutes-settings');
+                        startSleepTimer(Number(input ? input.value : sleepMinutesValue));
+                    }
+                }),
+                h('button', {
+                    class: 'btn',
+                    type: 'button',
+                    text: t('sleep.stop'),
+                    onclick: () => stopSleepTimer()
+                })
+            ),
+            h('div', {
+                class: 'setting-hint',
+                text: t('settings.sleepHint', {
+                    sec: Number(state.settings.sleepFadeSec ?? 30) || 0
+                })
+            }),
+            h('div', { class: 'muted', id: 'sleep-settings-status', text: sleepStatusText })
+        );
+        nodes.push(sleepCard);
+
         const systemCard = h('div', { class: 'settings-card' },
             h('h3', { text: t('settings.system') }),
             checkboxSetting(t('settings.tray'), Boolean(settings.trayEnabled), (checked) => {
@@ -2129,6 +2594,7 @@
             }
             applyWindowAppearance();
             applySidebarMode();
+            syncSnowSettings();
             applyMiniUi();
             pushMiniState(true);
             return result;
@@ -2268,6 +2734,128 @@
             showToast(t('settings.rescanDone', { count: result.processed || 0 }));
         } catch (error) {
             showToast(t('status.error', { message: error.message }), true);
+        }
+    }
+
+    function showLibraryProgressBar(processed, total, hideDelay = 1500) {
+        if (!libraryProgress || !libraryProgressFill) {
+            return;
+        }
+        const safeTotal = Math.max(1, Number(total) || 1);
+        const safeProcessed = Math.max(0, Math.min(safeTotal, Number(processed) || 0));
+        const percent = Math.max(0, Math.min(100, Math.round((safeProcessed / safeTotal) * 100)));
+        if (state.libraryProgressTimer) {
+            clearTimeout(state.libraryProgressTimer);
+            state.libraryProgressTimer = null;
+        }
+        libraryProgress.hidden = false;
+        libraryProgressFill.style.width = percent + '%';
+        if (safeProcessed >= safeTotal) {
+            state.libraryProgressTimer = setTimeout(() => {
+                libraryProgress.hidden = true;
+                libraryProgressFill.style.width = '0%';
+                state.libraryProgressTimer = null;
+            }, hideDelay);
+        }
+    }
+
+    function updateLyricsSearchUi() {
+        const status = document.getElementById('lyrics-search-status');
+        if (!status) {
+            return;
+        }
+        const info = state.lyricsSearch;
+        status.textContent = t('lyrics.searchProgress', {
+            done: info.processed,
+            total: info.total
+        });
+    }
+
+    async function findMissingLyrics() {
+        if (state.lyricsSearch.running) {
+            return;
+        }
+        state.lyricsSearch = {
+            running: true,
+            processed: 0,
+            total: 0,
+            found: 0,
+            notFound: 0,
+            cancelRequested: false
+        };
+        if (state.currentView.type === 'settings') {
+            renderSettingsView();
+        }
+        try {
+            const result = await call(api.findLyrics());
+            state.lyricsSearch.running = false;
+            state.lyricsSearch.processed = Number(result.processed) || 0;
+            state.lyricsSearch.total = Number(result.total) || 0;
+            state.lyricsSearch.found = Number(result.found) || 0;
+            state.lyricsSearch.notFound = Number(result.notFound) || 0;
+            state.tracks = result.tracks || state.tracks;
+            if (state.lyricsSearch.total > 0) {
+                showLibraryProgressBar(state.lyricsSearch.processed, state.lyricsSearch.total, 800);
+            }
+            await refreshAll();
+            showToast(t('lyrics.searchDone', {
+                found: state.lyricsSearch.found,
+                notFound: state.lyricsSearch.notFound
+            }));
+        } catch (error) {
+            state.lyricsSearch.running = false;
+            if (state.currentView.type === 'settings') {
+                renderSettingsView();
+            }
+            showToast(t('status.error', { message: error.message }), true);
+        }
+    }
+
+    async function cancelMissingLyricsSearch() {
+        if (!state.lyricsSearch.running) {
+            return;
+        }
+        state.lyricsSearch.cancelRequested = true;
+        try {
+            await call(api.cancelFindLyrics());
+        } catch (error) {
+            // ignore
+        }
+    }
+
+    async function findLyricsForCurrentTrack() {
+        const current = getTrackById(state.currentTrackId);
+        if (!current) {
+            showToast(t('player.noTrack'));
+            return;
+        }
+        if (current.lyrics && current.lyrics.trim()) {
+            showToast(t('lyrics.alreadyExists'));
+            return;
+        }
+        if (state.lyricsLookupBusy) {
+            return;
+        }
+        state.lyricsLookupBusy = true;
+        if (findLyricsBtn) {
+            findLyricsBtn.disabled = true;
+        }
+        try {
+            const result = await call(api.findLyricsOne(current.id));
+            state.tracks = result.tracks || state.tracks;
+            if (result.alreadyExists) {
+                showToast(t('lyrics.alreadyExists'));
+                return;
+            }
+            updateLyricsPanel();
+            showToast(result.found ? t('lyrics.found') : t('lyrics.notFound'));
+        } catch (error) {
+            showToast(t('status.error', { message: error.message }), true);
+        } finally {
+            state.lyricsLookupBusy = false;
+            if (findLyricsBtn) {
+                findLyricsBtn.disabled = false;
+            }
         }
     }
 
@@ -2439,13 +3027,114 @@
         });
     }
 
+    let lyricsScrollFrame = null;
+
+    function cancelLyricsScroll() {
+        if (lyricsScrollFrame !== null) {
+            cancelAnimationFrame(lyricsScrollFrame);
+            lyricsScrollFrame = null;
+        }
+    }
+
+    function scrollLyricsTo(top) {
+        cancelLyricsScroll();
+        const max = Math.max(0, lyricsBody.scrollHeight - lyricsBody.clientHeight);
+        const target = Math.max(0, Math.min(max, top));
+        const start = lyricsBody.scrollTop;
+        const distance = target - start;
+        if (Math.abs(distance) < 1) {
+            lyricsBody.scrollTop = target;
+            return;
+        }
+        const duration = 300;
+        const startTime = performance.now();
+        const step = (now) => {
+            const progress = Math.min(1, (now - startTime) / duration);
+            const eased = 1 - Math.pow(1 - progress, 3);
+            lyricsBody.scrollTop = start + distance * eased;
+            if (progress < 1) {
+                lyricsScrollFrame = requestAnimationFrame(step);
+            } else {
+                lyricsScrollFrame = null;
+            }
+        };
+        lyricsScrollFrame = requestAnimationFrame(step);
+    }
+
+    function hideLyricsHighlight() {
+        state.lyricsHighlightPlaced = false;
+        if (!lyricsHighlight) {
+            return;
+        }
+        lyricsHighlight.classList.add('no-transition');
+        lyricsHighlight.classList.remove('visible');
+        lyricsHighlight.style.setProperty('--lyrics-highlight-y', '0px');
+        lyricsHighlight.style.setProperty('--lyrics-highlight-h', '0px');
+        void lyricsHighlight.offsetWidth;
+        lyricsHighlight.classList.remove('no-transition');
+    }
+
+    function placeLyricsHighlight(node, snap = false) {
+        if (!lyricsHighlight) {
+            return;
+        }
+        if (!node) {
+            lyricsHighlight.classList.remove('visible');
+            state.lyricsHighlightPlaced = false;
+            return;
+        }
+        const y = node.offsetTop;
+        const height = node.offsetHeight;
+        if (snap) {
+            lyricsHighlight.classList.add('no-transition');
+            lyricsHighlight.style.setProperty('--lyrics-highlight-y', y + 'px');
+            lyricsHighlight.style.setProperty('--lyrics-highlight-h', height + 'px');
+            lyricsHighlight.classList.add('visible');
+            void lyricsHighlight.offsetWidth;
+            lyricsHighlight.classList.remove('no-transition');
+        } else {
+            lyricsHighlight.style.setProperty('--lyrics-highlight-y', y + 'px');
+            lyricsHighlight.style.setProperty('--lyrics-highlight-h', height + 'px');
+            lyricsHighlight.classList.add('visible');
+        }
+    }
+
     function updateLyricsPanel() {
         const current = getTrackById(state.currentTrackId);
-        lyricsBody.replaceChildren();
-        state.lyrics = parseLyrics(current ? current.lyrics : '');
-        if (!current || !current.lyrics || !current.lyrics.trim()) {
+        const rawLyrics = current && typeof current.lyrics === 'string' ? current.lyrics : '';
+        const renderKey = current ? String(current.id) + '\u0000' + rawLyrics : '';
+        const sameSynced = state.lyricsRenderKey === renderKey
+            && state.lyrics.synced
+            && state.lyrics.lines.length > 0
+            && lyricsBody.querySelectorAll('.lyric-line').length === state.lyrics.lines.length;
+        if (sameSynced) {
+            if (lyricsBadge) {
+                lyricsBadge.hidden = true;
+            }
+            return;
+        }
+        const shouldAnimate = Boolean(rawLyrics.trim()) && state.lyricsRenderKey !== renderKey;
+        state.lyricsRenderKey = renderKey;
+        cancelLyricsScroll();
+        hideLyricsHighlight();
+        if (lyricsHighlight) {
+            lyricsBody.replaceChildren(lyricsHighlight);
+        } else {
+            lyricsBody.replaceChildren();
+        }
+        lyricsBody.scrollTop = 0;
+        lyricsBody.classList.remove('lyrics-enter');
+        if (lyricsBadge) {
+            lyricsBadge.hidden = true;
+        }
+        state.lyrics = parseLyrics(rawLyrics);
+        if (!current || !rawLyrics || !rawLyrics.trim()) {
             lyricsBody.append(h('div', { class: 'empty-state' }, h('div', { text: t('lyrics.empty') })));
             return;
+        }
+        if (!state.lyrics.synced && lyricsBadge) {
+            lyricsBadge.hidden = false;
+            lyricsBadge.textContent = t('lyrics.notSynced');
         }
         if (state.lyrics.synced) {
             state.lyrics.lines.forEach((line, index) => {
@@ -2454,6 +3143,9 @@
                     dataset: { index: index, time: line.time }
                 }, line.text));
             });
+            if (shouldAnimate && state.lyrics.lines.length > 0) {
+                lyricsBody.classList.add('lyrics-enter');
+            }
         } else {
             lyricsBody.append(h('div', { class: 'lyrics-plain', text: current.lyrics }));
         }
@@ -2492,7 +3184,7 @@
         if (!state.lyrics.synced || state.activeSidePanel !== 'lyrics' || !lyricsPanel || lyricsPanel.hidden) {
             return;
         }
-        const time = engine.element.currentTime || 0;
+        const time = (engine.element && engine.element.currentTime) || 0;
         let active = -1;
         for (let index = 0; index < state.lyrics.lines.length; index++) {
             if (state.lyrics.lines[index].time <= time + 0.15) {
@@ -2504,9 +3196,20 @@
         if (active !== state.lyrics.activeIndex) {
             state.lyrics.activeIndex = active;
             const nodes = lyricsBody.querySelectorAll('.lyric-line');
-            nodes.forEach((node, index) => node.classList.toggle('active', index === active));
-            if (active >= 0 && nodes[active]) {
-                nodes[active].scrollIntoView({ block: 'center', behavior: 'smooth' });
+            nodes.forEach((node, index) => {
+                node.classList.toggle('active', index === active);
+                node.classList.toggle('passed', active >= 0 && index < active);
+                node.classList.toggle('near', active >= 0 && index === active + 1);
+            });
+            const target = active >= 0 ? nodes[active] : null;
+            if (target) {
+                const snap = !state.lyricsHighlightPlaced;
+                placeLyricsHighlight(target, snap);
+                state.lyricsHighlightPlaced = true;
+                const top = target.offsetTop - Math.max(0, (lyricsBody.clientHeight - target.offsetHeight) / 2);
+                scrollLyricsTo(Math.max(0, top));
+            } else {
+                placeLyricsHighlight(null);
             }
         }
     }
@@ -2587,7 +3290,12 @@
         const token = ++state.loadToken;
         state.suppressLoadError = false;
         let track = getTrackById(initial.id) || initial;
-        if (track.source === 'online' && (!track.path || !track.path.trim())) {
+        const needsOnlineDownload = track.source === 'online' && (!track.path || !track.path.trim());
+        const canUpgradePreview = track.source === 'online'
+            && !needsOnlineDownload
+            && track.preview === true
+            && !state.settings.offlineMode;
+        if (needsOnlineDownload || canUpgradePreview) {
             if (state.settings.offlineMode) {
                 if (token === state.loadToken) {
                     state.crossfading = false;
@@ -2595,7 +3303,9 @@
                 showToast(t('status.error', { message: t('settings.offlineMode') }), true);
                 return;
             }
-            showToast(t('status.onlineDownload', { title: track.title }));
+            if (needsOnlineDownload) {
+                showToast(t('status.onlineDownload', { title: track.title }));
+            }
             try {
                 const result = await call(api.ensureCached(track.id));
                 if (token !== state.loadToken) {
@@ -2615,6 +3325,18 @@
                 }
                 return;
             }
+        }
+        const needsYandexPreviewWarning = Boolean(track
+            && track.source === 'online'
+            && track.preview
+            && isYandexTrackUrl(track.url));
+        if (needsYandexPreviewWarning) {
+            if (state.previewWarnTrackId !== track.id) {
+                state.previewWarnTrackId = track.id;
+                showToast(t('status.yandexPreviewWarning'), 'warning');
+            }
+        } else if (state.previewWarnTrackId !== null) {
+            state.previewWarnTrackId = null;
         }
         if (!track) {
             if (token === state.loadToken) {
@@ -2645,6 +3367,8 @@
         const current = getTrackById(track.id);
         engine.setNormalization(Boolean(state.settings.normalizeVolume), current ? current.replaygain : null);
         const url = mediaUrl(track.id);
+        // Запускаем prefetch следующих треков до play(), чтобы загрузка шла параллельно воспроизведению.
+        prefetchNextTrack();
         if (shouldCrossfade) {
             state.crossfading = true;
             updatePlayerUI();
@@ -2748,43 +3472,83 @@
         updatePlayerUI();
     }
 
+    function getUpcomingTrackIds(count) {
+        const result = [];
+        if (state.queue.length === 0 || state.repeat === 'one') {
+            return result;
+        }
+        if (state.shuffle) {
+            if (state.shuffleOrder.length !== state.queue.length
+                    || state.shuffleOrder.some((id) => !state.queue.includes(id))) {
+                buildShuffleOrder();
+            }
+            let orderIndex = state.shuffleOrder.indexOf(state.currentTrackId);
+            if (orderIndex < 0) {
+                orderIndex = 0;
+            }
+            for (let step = 1; step <= count; step++) {
+                let nextOrder = orderIndex + step;
+                if (nextOrder >= state.shuffleOrder.length) {
+                    if (state.repeat !== 'all') {
+                        break;
+                    }
+                    nextOrder %= state.shuffleOrder.length;
+                }
+                const id = state.shuffleOrder[nextOrder];
+                if (id !== state.currentTrackId && !result.includes(id)) {
+                    result.push(id);
+                }
+            }
+            return result;
+        }
+        for (let step = 1; step <= count; step++) {
+            let next = state.queueIndex + step;
+            if (next >= state.queue.length) {
+                if (state.repeat !== 'all') {
+                    break;
+                }
+                next %= state.queue.length;
+            }
+            const id = state.queue[next];
+            if (id !== state.currentTrackId && !result.includes(id)) {
+                result.push(id);
+            }
+        }
+        return result;
+    }
+
     function prefetchNextTrack() {
         if (state.settings.offlineMode) {
             return;
         }
-        if (state.prefetchingId !== null) {
-            return;
-        }
-        if (state.queue.length === 0 || state.repeat === 'one') {
-            return;
-        }
-        const index = nextIndex(1, true);
-        if (index < 0 || index >= state.queue.length) {
-            return;
-        }
-        const nextId = state.queue[index];
-        if (nextId === state.currentTrackId) {
-            return;
-        }
-        const nextTrack = getTrackById(nextId);
-        if (!nextTrack || nextTrack.source !== 'online') {
-            return;
-        }
-        if (nextTrack.path && nextTrack.path.trim()) {
-            return;
-        }
-        state.prefetchingId = nextId;
-        api.ensureCached(nextId).then((result) => {
-            if (!result || result.ok === false) {
-                return;
+        const maxAhead = 3;
+        const maxConcurrent = 3;
+        const upcoming = getUpcomingTrackIds(maxAhead);
+        for (const nextId of upcoming) {
+            if (state.prefetchingIds.size >= maxConcurrent) {
+                break;
             }
-            state.tracks = result.tracks || state.tracks;
-            state.online.cache = result.cache || state.online.cache;
-        }).catch(() => {}).finally(() => {
-            if (state.prefetchingId === nextId) {
-                state.prefetchingId = null;
+            if (state.prefetchingIds.has(nextId)) {
+                continue;
             }
-        });
+            const nextTrack = getTrackById(nextId);
+            if (!nextTrack || nextTrack.source !== 'online') {
+                continue;
+            }
+            if (nextTrack.path && nextTrack.path.trim()) {
+                continue;
+            }
+            state.prefetchingIds.add(nextId);
+            api.ensureCached(nextId).then((result) => {
+                if (!result || result.ok === false) {
+                    return;
+                }
+                state.tracks = result.tracks || state.tracks;
+                state.online.cache = result.cache || state.online.cache;
+            }).catch(() => {}).finally(() => {
+                state.prefetchingIds.delete(nextId);
+            });
+        }
     }
 
     function nextIndex(direction, auto) {
@@ -3568,9 +4332,44 @@
     let transferProgressValue = 0;
     let yandexAccountBusy = false;
     let yandexAccountLoggedIn = false;
+    let yandexAccountLogin = '';
 
-    function updateYandexAccountUi(loggedIn, waiting = false) {
+    function yandexSettingsStatusText() {
+        if (yandexAccountBusy) {
+            return t('transfer.yandexLoginWaiting');
+        }
+        if (!yandexAccountLoggedIn) {
+            return t('settings.yandexNotLoggedIn');
+        }
+        return yandexAccountLogin
+            ? t('settings.yandexLoggedIn', { login: yandexAccountLogin })
+            : t('settings.yandexLoggedInNoName');
+    }
+
+    function syncSettingsYandexCard() {
+        const statusEl = document.getElementById('settings-yandex-status');
+        if (statusEl) {
+            statusEl.textContent = yandexSettingsStatusText();
+        }
+        const loginBtn = document.getElementById('settings-yandex-login-btn');
+        if (loginBtn) {
+            loginBtn.hidden = yandexAccountLoggedIn || yandexAccountBusy;
+            loginBtn.disabled = yandexAccountBusy;
+        }
+        const logoutBtn = document.getElementById('settings-yandex-logout-btn');
+        if (logoutBtn) {
+            logoutBtn.hidden = !yandexAccountLoggedIn || yandexAccountBusy;
+            logoutBtn.disabled = yandexAccountBusy;
+        }
+    }
+
+    function updateYandexAccountUi(loggedIn, waiting = false, login) {
         yandexAccountLoggedIn = Boolean(loggedIn);
+        if (login !== undefined) {
+            yandexAccountLogin = login ? String(login) : '';
+        } else if (!yandexAccountLoggedIn) {
+            yandexAccountLogin = '';
+        }
         if (yandexAccountStatus) {
             yandexAccountStatus.textContent = waiting
                 ? t('transfer.yandexLoginWaiting')
@@ -3585,6 +4384,7 @@
             yandexLogoutBtn.hidden = !loggedIn || waiting;
             yandexLogoutBtn.disabled = waiting;
         }
+        syncSettingsYandexCard();
     }
 
     async function refreshYandexAccount() {
@@ -3594,9 +4394,13 @@
         updateYandexAccountUi(yandexAccountLoggedIn, false);
         try {
             const state = await call(api.yandexStatus());
-            updateYandexAccountUi(Boolean(state && state.loggedIn));
+            updateYandexAccountUi(
+                Boolean(state && state.loggedIn),
+                false,
+                state && state.login ? state.login : ''
+            );
         } catch (error) {
-            updateYandexAccountUi(false);
+            updateYandexAccountUi(false, false, '');
         }
     }
 
@@ -3609,13 +4413,17 @@
         try {
             const result = await call(api.yandexLogin());
             yandexAccountBusy = false;
-            updateYandexAccountUi(Boolean(result && result.loggedIn));
+            updateYandexAccountUi(
+                Boolean(result && result.loggedIn),
+                false,
+                result && result.login ? result.login : ''
+            );
             if (result && result.loggedIn) {
                 showToast(t('transfer.yandexAccountOn'));
             }
         } catch (error) {
             yandexAccountBusy = false;
-            updateYandexAccountUi(false);
+            updateYandexAccountUi(false, false, '');
             showToast(t('status.error', { message: error.message || t('transfer.yandexLoginFailed') }), true);
         }
     }
@@ -3628,7 +4436,7 @@
         try {
             await call(api.yandexLogout());
             yandexAccountBusy = false;
-            updateYandexAccountUi(false);
+            updateYandexAccountUi(false, false, '');
         } catch (error) {
             yandexAccountBusy = false;
             updateYandexAccountUi(yandexAccountLoggedIn);
@@ -4074,7 +4882,18 @@
             const bars = 48;
             const gap = 3 * dpr;
             const barWidth = (width - gap * (bars - 1)) / bars;
-            const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#3b82f6';
+            const rootStyle = getComputedStyle(document.documentElement);
+            const theme = document.documentElement.dataset.theme;
+            const accent = rootStyle.getPropertyValue('--accent').trim() || '#3b82f6';
+            let barFill = accent;
+            if (theme === 'newyear-dark' || theme === 'newyear-light') {
+                const start = rootStyle.getPropertyValue('--progress-start').trim() || accent;
+                const end = rootStyle.getPropertyValue('--progress-end').trim() || accent;
+                const gradient = context.createLinearGradient(0, 0, width, 0);
+                gradient.addColorStop(0, start);
+                gradient.addColorStop(1, end);
+                barFill = gradient;
+            }
             let data = null;
             if (analyser) {
                 data = new Uint8Array(analyser.frequencyBinCount);
@@ -4096,7 +4915,7 @@
                 const barHeight = Math.max(2 * dpr, value * height * 0.92);
                 const x = i * (barWidth + gap);
                 const y = height - barHeight;
-                context.fillStyle = accent;
+                context.fillStyle = barFill;
                 context.globalAlpha = 0.35 + value * 0.65;
                 context.beginPath();
                 const radius = Math.min(barWidth / 2, 3 * dpr);
@@ -4140,6 +4959,7 @@
         queueBtn.classList.toggle('active', state.activeSidePanel === 'queue');
         if (state.activeSidePanel === 'lyrics') {
             updateLyricsPanel();
+            syncLyrics();
         }
         if (state.activeSidePanel === 'queue') {
             updateQueuePanel();
@@ -4290,31 +5110,32 @@
 
     // --- Таймер сна --------------------------------------------------------
 
-    function openSleepDialog() {
-        updateSleepStatus();
-        sleepDialog.showModal();
-    }
-
-    function updateSleepStatus() {
-        sleepBtn.classList.toggle('active', Boolean(state.sleepEndsAt));
-        if (!state.sleepEndsAt) {
-            sleepBadge.hidden = true;
-            sleepStatusEl.textContent = t('sleep.off');
-            return;
-        }
+    function formatSleepRemaining() {
         const remaining = Math.max(0, Math.ceil((state.sleepEndsAt - Date.now()) / 1000));
         const mm = String(Math.floor(remaining / 60)).padStart(2, '0');
         const ss = String(remaining % 60).padStart(2, '0');
-        sleepBadge.hidden = false;
-        sleepBadge.textContent = mm + ':' + ss;
-        sleepStatusEl.textContent = t('sleep.active', { time: mm + ':' + ss });
+        return mm + ':' + ss;
+    }
+
+    function updateSleepStatus() {
+        const active = Boolean(state.sleepEndsAt);
+        const time = active ? formatSleepRemaining() : '';
+        const statusEl = document.getElementById('sleep-settings-status');
+        if (statusEl) {
+            statusEl.textContent = active ? t('sleep.active', { time }) : t('sleep.off');
+        }
+        document.querySelectorAll('.sleep-settings-card .sleep-option').forEach((button) => {
+            button.classList.toggle('active', active && Number(button.dataset.minutes) === state.sleepMinutes);
+        });
     }
 
     function startSleepTimer(minutes) {
-        const value = Number(minutes);
+        let value = Number(minutes);
         if (!Number.isFinite(value) || value <= 0) {
             return;
         }
+        value = Math.max(1, Math.min(600, Math.round(value)));
+        state.sleepMinutes = value;
         stopSleepTimer();
         state.sleepOriginalVolume = state.playback.volume;
         state.sleepFadeStarted = false;
@@ -4446,6 +5267,8 @@
     // --- События интерфейса ------------------------------------------------
 
     function bindUiEvents() {
+        lyricsBody.addEventListener('wheel', cancelLyricsScroll, { passive: true });
+        lyricsBody.addEventListener('pointerdown', cancelLyricsScroll);
         document.querySelectorAll('.sidebar .nav-item[data-view]').forEach((button) => {
             button.addEventListener('click', () => openView({ type: button.dataset.view }));
         });
@@ -4655,7 +5478,9 @@
             }
         });
         eqBtn.addEventListener('click', openEqDialog);
-        sleepBtn.addEventListener('click', openSleepDialog);
+        if (findLyricsBtn) {
+            findLyricsBtn.addEventListener('click', findLyricsForCurrentTrack);
+        }
         if (miniBtn) {
             miniBtn.addEventListener('click', () => {
                 api.toggleMiniPlayer().catch(() => {});
@@ -4750,16 +5575,6 @@
             updateSettings({ eqPreset: 'flat', eqBands: state.settings.eqBands.slice() });
         });
         eqSaveBtn.addEventListener('click', saveCustomPreset);
-
-        // Таймер сна
-        sleepDialog.querySelectorAll('.sleep-option').forEach((button) => {
-            button.addEventListener('click', () => {
-                sleepMinutesInput.value = button.dataset.minutes;
-                startSleepTimer(Number(button.dataset.minutes));
-            });
-        });
-        sleepStartBtn.addEventListener('click', () => startSleepTimer(Number(sleepMinutesInput.value)));
-        sleepStopBtn.addEventListener('click', stopSleepTimer);
 
         // Меню трека
         trackMenuDialog.querySelector('#track-menu-cancel').addEventListener('click', () => trackMenuDialog.close());
@@ -4937,12 +5752,35 @@
                 name: info.name || ''
             }));
         });
+        api.onLyricsProgress((info) => {
+            if (!info) {
+                return;
+            }
+            const search = state.lyricsSearch;
+            search.running = true;
+            search.processed = Number(info.processed) || 0;
+            search.total = Number(info.total) || 0;
+            search.found = Number(info.found) || 0;
+            search.notFound = Number(info.notFound) || 0;
+            if (search.total > 0) {
+                showLibraryProgressBar(search.processed, search.total);
+            }
+            updateLyricsSearchUi();
+        });
         api.onOnlineProgress((info) => {
             if (!info) {
                 return;
             }
             if (info.stage === 'download') {
-                showToast(t('status.onlineDownload', { title: info.title || info.url || '' }));
+                const title = info.title || info.url || '';
+                const loaded = Number(info.loaded) || 0;
+                const total = Number(info.total) || 0;
+                if (total > 0 && loaded > 0) {
+                    const percent = Math.max(0, Math.min(100, Math.round((loaded / total) * 100)));
+                    showToast(t('status.onlineDownloadProgress', { title, percent }));
+                } else {
+                    showToast(t('status.onlineDownload', { title }));
+                }
             }
         });
         api.onTransferProgress((info) => updateTransferProgress(info));
@@ -5014,6 +5852,7 @@
     }
 
     async function init() {
+        document.addEventListener('visibilitychange', handleVisibilityChange);
         bindUiEvents();
         bindAudioEvents();
         try {

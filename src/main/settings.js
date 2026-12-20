@@ -5,10 +5,20 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+const THEMES = ['dark', 'light', 'graphite', 'mono', 'glass', 'newyear-dark', 'newyear-light'];
+const DEFAULT_SNOW_OPACITY = 70;
+const DEFAULT_SNOW_ENABLED = true;
+const DEFAULT_SNOW_INTENSITY = 30;
+const MIN_SNOW_INTENSITY = 10;
+const MAX_SNOW_INTENSITY = 80;
+
 const DEFAULT_SETTINGS = {
     theme: 'dark',
     language: 'ru',
     monoGrayscale: true,
+    snowEnabled: DEFAULT_SNOW_ENABLED,
+    snowIntensity: DEFAULT_SNOW_INTENSITY,
+    snowOpacity: DEFAULT_SNOW_OPACITY,
     windowOpacity: 100,
     windowBlur: true,
     autoHideSidebar: true,
@@ -52,6 +62,47 @@ function clampInt(value, min, max, fallback) {
         return fallback;
     }
     return Math.max(min, Math.min(max, Math.round(number)));
+}
+
+function sanitizeTheme(value) {
+    return THEMES.includes(value) ? value : 'dark';
+}
+
+function sanitizeSnowEnabled(value) {
+    if (typeof value === 'boolean') {
+        return value;
+    }
+    if (value === 1 || value === '1' || value === 'true') {
+        return true;
+    }
+    if (value === 0 || value === '0' || value === 'false') {
+        return false;
+    }
+    return DEFAULT_SNOW_ENABLED;
+}
+
+function sanitizeSnowOpacity(value) {
+    if (value === null || value === undefined || typeof value === 'boolean'
+            || (typeof value === 'string' && value.trim() === '')) {
+        return DEFAULT_SNOW_OPACITY;
+    }
+    const number = Number(value);
+    if (!Number.isFinite(number)) {
+        return DEFAULT_SNOW_OPACITY;
+    }
+    return Math.max(0, Math.min(100, Math.round(number)));
+}
+
+function sanitizeSnowIntensity(value) {
+    if (value === null || value === undefined || typeof value === 'boolean'
+            || (typeof value === 'string' && value.trim() === '')) {
+        return DEFAULT_SNOW_INTENSITY;
+    }
+    const number = Number(value);
+    if (!Number.isFinite(number)) {
+        return DEFAULT_SNOW_INTENSITY;
+    }
+    return Math.max(MIN_SNOW_INTENSITY, Math.min(MAX_SNOW_INTENSITY, Math.round(number)));
 }
 
 function sanitizeSmartParams(type, params) {
@@ -189,6 +240,10 @@ class Settings {
             ? Math.max(0, Math.min(600, sleepFade))
             : DEFAULT_SETTINGS.sleepFadeSec;
         settings.smartPlaylists = sanitizeSmartPlaylists(settings.smartPlaylists);
+        settings.theme = sanitizeTheme(settings.theme);
+        settings.snowEnabled = sanitizeSnowEnabled(settings.snowEnabled);
+        settings.snowIntensity = sanitizeSnowIntensity(settings.snowIntensity);
+        settings.snowOpacity = sanitizeSnowOpacity(settings.snowOpacity);
         for (const key of MINI_BOOL_KEYS) {
             settings[key] = Boolean(settings[key]);
         }
@@ -248,6 +303,10 @@ class Settings {
                 ? Math.max(0, Math.min(600, sleepFade))
                 : DEFAULT_SETTINGS.sleepFadeSec;
             this.data.settings.smartPlaylists = sanitizeSmartPlaylists(this.data.settings.smartPlaylists);
+            this.data.settings.theme = sanitizeTheme(this.data.settings.theme);
+            this.data.settings.snowEnabled = sanitizeSnowEnabled(this.data.settings.snowEnabled);
+            this.data.settings.snowIntensity = sanitizeSnowIntensity(this.data.settings.snowIntensity);
+            this.data.settings.snowOpacity = sanitizeSnowOpacity(this.data.settings.snowOpacity);
             for (const key of MINI_BOOL_KEYS) {
                 this.data.settings[key] = Boolean(this.data.settings[key]);
             }
@@ -275,6 +334,11 @@ module.exports = {
     Settings,
     DEFAULT_SETTINGS,
     DEFAULT_PLAYBACK,
+    THEMES,
+    sanitizeTheme,
+    sanitizeSnowEnabled,
+    sanitizeSnowIntensity,
+    sanitizeSnowOpacity,
     sanitizeSmartPlaylists,
     SMART_RULE_TYPES
 };
